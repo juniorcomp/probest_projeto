@@ -1,0 +1,7 @@
+item,count,percent_of_rows
+download_throughput_bps,5,0.0706
+upload_throughput_bps,2,0.0282
+rtt_download_sec,5,0.0706
+rtt_upload_sec,2,0.0282
+packet_loss_percent,5,0.0706
+total_rows_with_sentinel,7,0.0988

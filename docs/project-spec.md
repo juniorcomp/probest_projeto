@@ -7,10 +7,10 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 ## Parte 1 — EDA, MLE e Inferência Bayesiana
 
 ### 3.1 Análise Exploratória de Dados (EDA)
-- [ ] Calcular estatísticas descritivas: **média**, **mediana**, **variância**, **desvio padrão** e **quantis selecionados** (ex.: `0,90`, `0,99`, etc.).
-- [ ] Justificar a escolha dos quantis mais relevantes para análise de desempenho de rede (ex.: observar a cauda da latência).
-- [ ] Calcular essas estatísticas para **cada uma das 5 variáveis de interesse** (`download_throughput_bps`, `upload_throughput_bps`, `rtt_download_sec`, `rtt_upload_sec`, `packet_loss_percent`), **para cada cliente (13)** e **para cada servidor (7)**.
-- [ ] Elaborar tabelas de resumo e comentar as diferenças observadas entre clientes e entre servidores.
+- [x] Calcular estatísticas descritivas: **média**, **mediana**, **variância**, **desvio padrão** e **quantis selecionados** (ex.: `0,90`, `0,99`, etc.).
+- [x] Justificar a escolha dos quantis mais relevantes para análise de desempenho de rede (ex.: observar a cauda da latência). *(Registrado em [`docs/decisions.md`](./decisions.md) `D03`.)*
+- [x] Calcular essas estatísticas para **cada uma das 5 variáveis de interesse** (`download_throughput_bps`, `upload_throughput_bps`, `rtt_download_sec`, `rtt_upload_sec`, `packet_loss_percent`), **para cada cliente (13)** e **para cada servidor (7)**.
+- [ ] Elaborar tabelas de resumo e comentar as diferenças observadas entre clientes e entre servidores. *(Tabelas exportadas em `reports/tables/eda_by_*.csv`; falta redigir a análise comparativa no relatório.)*
 - [ ] Selecionar **dois clientes** ou **um cliente e um servidor** com comportamentos distintos ou interessantes para análise gráfica e modelagem.
 - [ ] Para os selecionados, gerar os gráficos:
   - [ ] Histograma
