@@ -10,8 +10,8 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 - [x] Calcular estatísticas descritivas: **média**, **mediana**, **variância**, **desvio padrão** e **quantis selecionados** (ex.: `0,90`, `0,99`, etc.).
 - [x] Justificar a escolha dos quantis mais relevantes para análise de desempenho de rede (ex.: observar a cauda da latência). *(Registrado em [`docs/decisions.md`](./decisions.md) `D03`.)*
 - [x] Calcular essas estatísticas para **cada uma das 5 variáveis de interesse** (`download_throughput_bps`, `upload_throughput_bps`, `rtt_download_sec`, `rtt_upload_sec`, `packet_loss_percent`), **para cada cliente (13)** e **para cada servidor (7)**.
-- [ ] Elaborar tabelas de resumo e comentar as diferenças observadas entre clientes e entre servidores. *(Tabelas exportadas em `reports/tables/eda_by_*.csv`; falta redigir a análise comparativa no relatório.)*
-- [ ] Selecionar **dois clientes** ou **um cliente e um servidor** com comportamentos distintos ou interessantes para análise gráfica e modelagem.
+- [ ] Elaborar tabelas de resumo e comentar as diferenças observadas entre clientes e entre servidores. *(Tabelas exportadas em `reports/tables/eda_by_*.csv` e notas comparativas registradas em [`docs/eda-analysis.md`](./eda-analysis.md); falta redigir nos relatórios finais em `reports/latex/` e `reports/markdown/`.)*
+- [x] Selecionar **dois clientes** ou **um cliente e um servidor** com comportamentos distintos ou interessantes para análise gráfica e modelagem. *(Selecionados **`client13` e `client10`** — ver [`docs/decisions.md`](./decisions.md) `D02` e [`docs/eda-analysis.md`](./eda-analysis.md).)*
 - [ ] Para os selecionados, gerar os gráficos:
   - [ ] Histograma
   - [ ] Boxplot
@@ -48,7 +48,7 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 ## Parte 2 — Teste de Hipótese (LRT)
 
 ### 6 Requisitos Gerais
-- [ ] Selecionar **dois clientes** ou **dois servidores** com comportamentos distintos/interessantes (justificando com referência à EDA).
+- [x] Selecionar **dois clientes** ou **dois servidores** com comportamentos distintos/interessantes (justificando com referência à EDA). *(Selecionados **`client13` e `client10`** — ver [`docs/decisions.md`](./decisions.md) `D02` e [`docs/eda-analysis.md`](./eda-analysis.md).)*
 - [ ] Realizar **dois testes de Razão de Verossimilhança (LRT)**: um para **throughput** e um para **RTT**.
 
 ### 6.1 LRT Modelo Gama–Gama para Throughput
