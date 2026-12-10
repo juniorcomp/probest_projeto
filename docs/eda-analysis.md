@@ -1,6 +1,6 @@
 # Análise Comparativa da EDA e Seleção de Entidades (`D02`)
 
-Notas analíticas estruturadas para a **Seção 3 (Análise Exploratória — EDA)** do relatório, com base nas tabelas exportadas em [`reports/tables/eda_overall_display.csv`](../reports/tables/eda_overall_display.csv), [`reports/tables/eda_by_client_display.csv`](../reports/tables/eda_by_client_display.csv), [`reports/tables/eda_by_server_display.csv`](../reports/tables/eda_by_server_display.csv) e [`reports/tables/eda_cleaning_audit.csv`](../reports/tables/eda_cleaning_audit.csv).
+Notas analíticas estruturadas para a **Seção 3 (Análise Exploratória — EDA)** do relatório, com base nas tabelas exportadas em [`reports/tables/eda_overall_display.csv`](../reports/tables/eda_overall_display.csv), [`reports/tables/eda_by_client_display.csv`](../reports/tables/eda_by_client_display.csv), [`reports/tables/eda_by_server_display.csv`](../reports/tables/eda_by_server_display.csv), [`reports/tables/eda_cleaning_audit.csv`](../reports/tables/eda_cleaning_audit.csv), [`reports/tables/eda_client_server_summary.csv`](../reports/tables/eda_client_server_summary.csv), [`reports/tables/eda_temporal_split_selected.csv`](../reports/tables/eda_temporal_split_selected.csv) e [`reports/tables/eda_spearman_selected.csv`](../reports/tables/eda_spearman_selected.csv).
 
 ---
 
@@ -92,15 +92,25 @@ Selecionou-se o par **`client13` e `client10`** tanto para a **Parte 1** (gráfi
 
 ### Estabilidade Temporal (Split 70% Treino / 30% Teste)
 
-| Entidade | $n$ total | Janela temporal | DL (Treino / Teste, `Mbps`) | UL (Treino / Teste, `Mbps`) | RTT Down (Treino / Teste, `ms`) | Perda (Treino / Teste, `%`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `client13` | 644 | `2025-08-01` .. `2025-08-30` | `594,1 / 593,5` | `294,8 / 294,7` | `11,7 / 11,8` | `5,32 / 5,37` |
-| `client10` | 664 | `2025-08-01` .. `2025-08-30` | `246,9 / 196,8` | `37,4 / 37,3` | `87,5 / 86,5` | `1,32 / 1,84` |
+Valores exportados em [`reports/tables/eda_temporal_split_selected.csv`](../reports/tables/eda_temporal_split_selected.csv) (`client13`: $n_{\text{treino}} = 450$, $n_{\text{teste}} = 194$; `client10`: $n_{\text{treino}} = 464$, $n_{\text{teste}} = 200$; janela `2025-08-01` .. `2025-08-30`):
+
+| Entidade | Variável (`Unidade`) | Média Treino / Teste ($\Delta\%$) | Mediana Treino / Teste ($\Delta\%$) |
+| :--- | :--- | :---: | :---: |
+| `client13` | `download_throughput_bps` (`Mbps`) | `594,11 / 593,53` (`-0,10%`) | `595,97 / 596,64` (`+0,11%`) |
+| `client13` | `upload_throughput_bps` (`Mbps`) | `294,80 / 294,68` (`-0,04%`) | `298,91 / 299,13` (`+0,07%`) |
+| `client13` | `rtt_download_sec` (`ms`) | `11,71 / 11,83` (`+1,06%`) | `11,92 / 11,98` (`+0,48%`) |
+| `client13` | `rtt_upload_sec` (`ms`) | `12,79 / 13,44` (`+5,10%`) | `14,44 / 12,64` (`-12,41%`) |
+| `client13` | `packet_loss_percent` (`%`) | `5,32 / 5,37` (`+1,03%`) | `5,49 / 5,63` (`+2,53%`) |
+| `client10` | `download_throughput_bps` (`Mbps`) | `246,85 / 196,84` (`-20,26%`) | `326,71 / 85,03` (`-73,97%`) |
+| `client10` | `upload_throughput_bps` (`Mbps`) | `37,37 / 37,30` (`-0,17%`) | `40,91 / 39,71` (`-2,95%`) |
+| `client10` | `rtt_download_sec` (`ms`) | `87,52 / 86,46` (`-1,21%`) | `15,16 / 15,70` (`+3,57%`) |
+| `client10` | `rtt_upload_sec` (`ms`) | `68,48 / 65,99` (`-3,63%`) | `16,30 / 16,90` (`+3,65%`) |
+| `client10` | `packet_loss_percent` (`%`) | `1,32 / 1,84` (`+39,40%`) | `0,007 / 0,010` (`+34,55%`) |
 
 ### Razões Metodológicas da Escolha
 
 1. **Qualidade amostral:** são duas das maiores séries do dataset (`n = 644` e `n = 664`), cobrem integralmente o mês de agosto de 2025 e possuem **zero sentinelas negativas**.
-2. **Estacionariedade no split 70/30:** ao contrário de `client08` (que muda bruscamente de regime no final do mês), ambos mantêm médias compatíveis entre treino e teste, viabilizando a avaliação justa da *posterior predictive* na Seção 3.3.
+2. **Comportamento temporal contrastante no split 70/30:** `client13` é praticamente estacionário nas cinco métricas (variação na média $\le 5,1\%$ e `< 1,1%` em download, RTT de download e perda). Já `client10` mantém upload e RTT estáveis, mas apresenta ***drift* temporal moderado** em `download_throughput_bps` (queda de `-20,3%` na média, de `246,85` para `196,84 Mbps`, e deslocamento da mediana de `326,71` para `85,03 Mbps`) e em `packet_loss_percent` (alta de `+39,4%` na média, de `1,32%` para `1,84%`). Diferentemente da quebra abrupta de ~6× observada em `client08` (`89,7` para `569,0 Mbps`), esse *drift* moderado enriquece a discussão da *posterior predictive* e das limitações da hipótese i.i.d. na Seção 3.3.
 3. **Contraste estatístico e riqueza diagnóstica:**
    - Em *throughput* e *RTT*, `client13` representa um perfil **unimodal e concentrado** (ideal para testar aderência limpa aos modelos Gamma e Normal), enquanto `client10` exibe **assimetria acentuada, cauda pesada e multimodalidade** induzida por roteamento (`~15 ms` vs. `~227 ms` em `server04–06`), permitindo discutir objetivamente nos QQ-plots onde as hipóteses paramétricas funcionam e onde falham.
    - Em *perda de pacotes*, `client13` apresenta perda crônica (~`5,34%`, raramente zero), enquanto `client10` concentra-se próximo de zero (mediana `0,007%`) com surtos esporádicos (`p99 = 10,89%`).
@@ -114,19 +124,19 @@ Selecionou-se o par **`client13` e `client10`** tanto para a **Parte 1** (gráfi
 As seis figuras geradas via [`src/plots.py`](../src/plots.py) em `reports/figures/` confirmam visualmente os padrões observados nas tabelas descritivas e fundamentam a escolha dos modelos paramétricos da Seção 3.1:
 
 1. **Histogramas de Throughput ([`eda_hist_throughput_client13_vs_client10.png`](../reports/figures/eda_hist_throughput_client13_vs_client10.png)):**
-   - **`client13`:** distribuição fortemente concentrada próximo ao teto de `600 Mbps` no download (média `593,93 Mbps`, mediana `596,14 Mbps`) e `300 Mbps` no upload (média `294,76 Mbps`, mediana `298,96 Mbps`), com raros outliers na cauda esquerda (`132,99 Mbps` em download; `56,83 Mbps` em upload).
+   - **`client13`:** distribuição fortemente concentrada próximo ao teto de `600 Mbps` no download (média `593,93 Mbps`, mediana `596,14 Mbps`) e `300 Mbps` no upload (média `294,76 Mbps`, mediana `298,96 Mbps`), com raros outliers na cauda esquerda (`132,99 Mbps` em download; `56,83 Mbps` em upload); os painéis *Zoom P01–P99* detalham a assimetria negativa do núcleo sem ocultar os outliers do cálculo.
    - **`client10`:** comportamento multimodal no download (picos próximos a `80 Mbps` — associados aos servidores remotos — e `420 Mbps`, média `231,79 Mbps` vs. mediana `221,14 Mbps`) e assimetria negativa pronunciada no upload (média `37,35 Mbps` < mediana `40,76 Mbps`, teto em `46,52 Mbps`).
 2. **Histogramas de RTT e Cauda `P99` ([`eda_hist_rtt_client13_vs_client10.png`](../reports/figures/eda_hist_rtt_client13_vs_client10.png)):**
-   - **`client13`:** núcleo unimodal compacto entre `7 ms` e `20 ms` tanto no download (média `11,75 ms`, mediana `11,93 ms`, `p99 = 20,23 ms`) quanto no upload (média `12,99 ms`, mediana `14,28 ms`, `p99 = 23,67 ms`), com poucos outliers até ~`117 ms`.
+   - **`client13`:** núcleo unimodal compacto entre `7 ms` e `20 ms` (evidenciado nos painéis *Zoom P01–P99*) tanto no download (média `11,75 ms`, mediana `11,93 ms`, `p99 = 20,23 ms`) quanto no upload (média `12,99 ms`, mediana `14,28 ms`, `p99 = 23,67 ms`), com poucos outliers até ~`117 ms`.
    - **`client10`:** separação bimodal nítida entre o bloco local/misto (`~10–25 ms`, mediana `15,27 ms` em download e `16,56 ms` em upload) e o bloco remoto `server04–06` (`~215–255 ms`), puxando a média para `87,20 ms` (download) e `67,73 ms` (upload) e o `p99` para `246,04 ms` e `247,18 ms`.
 3. **Histogramas de Perda de Pacotes ([`eda_hist_packet_loss_client13_vs_client10.png`](../reports/figures/eda_hist_packet_loss_client13_vs_client10.png)):**
    - **`client13`:** apenas `0,2%` de zeros exatos, concentrando-se em torno de `3%–7%` (média `5,34%`, mediana `5,55%`).
-   - **`client10`:** forte inflação de zeros (`33,0%` de medições com perda exata `0%`, mediana `0,01%`), mas com cauda longa esporádica até ~`19,3%` (média `1,48%`, massa secundária em `5%–8%`).
+   - **`client10`:** forte inflação de zeros (`33,0%` de medições com perda exata `0%`, mediana `0,007%` — exibida como `0,01` com 2 casas decimais na legenda), mas com cauda longa esporádica até ~`19,3%` (média `1,48%`, massa secundária em `5%–8%`).
 4. **Boxplots Comparativos e Panorama Geral ([`eda_box_metrics_client13_vs_client10.png`](../reports/figures/eda_box_metrics_client13_vs_client10.png) e [`eda_box_overview_clientes_servidores.png`](../reports/figures/eda_box_overview_clientes_servidores.png)):**
    - Os boxplots das 5 métricas evidenciam a distância de escala e dispersão entre `client13` (IIQ estreito em vazão e RTT, perda elevada consistente) e `client10` (IIQ amplo em download e RTT de download, upload comprimido abaixo de `50 Mbps` e dezenas de outliers superiores em perda).
    - O panorama geral dos 13 clientes e 7 servidores confirma visualmente os **3 clusters de servidores** (`server01–03` locais rápidos, `server04–06` remotos de alta latência/baixa vazão e `server07` misto dominante) e mostra como `client13` escapa da penalidade de latência observada nos demais clientes.
 5. **Scatter Plot Throughput vs. RTT de Download ([`eda_scatter_throughput_vs_rtt_client13_vs_client10.png`](../reports/figures/eda_scatter_throughput_vs_rtt_client13_vs_client10.png)):**
-   - Ambos os clientes exibem correlação monotônica negativa moderada a forte segundo Spearman: $\rho_s = -0{,}528$ (`client13`, $n = 644$) e $\rho_s = -0{,}595$ (`client10`, $n = 664$).
+   - Ambos os clientes exibem correlação monotônica negativa moderada a forte segundo Spearman ([`eda_spearman_selected.csv`](../reports/tables/eda_spearman_selected.csv)): $\rho_s = -0{,}528$ (`client13`, $n = 644$, $p = 1{,}88 \times 10^{-47}$) e $\rho_s = -0{,}595$ (`client10`, $n = 664$, $p = 8{,}15 \times 10^{-65}$).
    - Em `client10`, fica explícito o efeito do **produto banda-atraso (BDP)** por cluster de servidor: todas as medições em `Remotos (server04–06)` (além de parte do `server07` roteado para a mesma faixa de `215–250 ms`) ficam confinadas abaixo de `~90 Mbps`, enquanto os testes com `RTT < 25 ms` alcançam até `~425 Mbps`. Já em `client13`, quase todos os servidores permanecem abaixo de `25 ms` e sustentam `~580–601 Mbps`.
 
 ### Tabela de Modelos Paramétricos Candidatos (`D08`)
