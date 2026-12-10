@@ -17,6 +17,8 @@ METRIC_COLUMNS: tuple[str, ...] = (
     "packet_loss_percent",
 )
 
+SELECTED_CLIENTS: tuple[str, str] = ("client13", "client10")
+
 SI_UNITS: dict[str, str] = {
     "download_throughput_bps": "bps",
     "upload_throughput_bps": "bps",
