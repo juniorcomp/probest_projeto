@@ -12,12 +12,12 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 - [x] Calcular essas estatísticas para **cada uma das 5 variáveis de interesse** (`download_throughput_bps`, `upload_throughput_bps`, `rtt_download_sec`, `rtt_upload_sec`, `packet_loss_percent`), **para cada cliente (13)** e **para cada servidor (7)**.
 - [ ] Elaborar tabelas de resumo e comentar as diferenças observadas entre clientes e entre servidores. *(Tabelas exportadas em `reports/tables/eda_by_*.csv` e notas comparativas registradas em [`docs/eda-analysis.md`](./eda-analysis.md); falta redigir nos relatórios finais em `reports/latex/` e `reports/markdown/`.)*
 - [x] Selecionar **dois clientes** ou **um cliente e um servidor** com comportamentos distintos ou interessantes para análise gráfica e modelagem. *(Selecionados **`client13` e `client10`** — ver [`docs/decisions.md`](./decisions.md) `D02` e [`docs/eda-analysis.md`](./eda-analysis.md).)*
-- [ ] Para os selecionados, gerar os gráficos:
-  - [ ] Histograma
-  - [ ] Boxplot
-  - [ ] Scatter plot (escolher par de variáveis relevante)
-- [ ] Analisar e comentar as distribuições observadas.
-- [ ] Definir um **modelo paramétrico candidato** (Normal, Gamma, Binomial, etc.) para cada uma das **5 variáveis** a partir dos gráficos.
+- [x] Para os selecionados, gerar os gráficos:
+  - [x] Histograma *(gerados em `src/plots.py`: `eda_hist_throughput_*.png`, `eda_hist_rtt_*.png`, `eda_hist_packet_loss_*.png`)*
+  - [x] Boxplot *(gerados em `src/plots.py`: `eda_box_metrics_*.png`, `eda_box_overview_*.png`)*
+  - [x] Scatter plot (escolher par de variáveis relevante) *(gerado em `src/plots.py`: `eda_scatter_throughput_vs_rtt_*.png`)*
+- [x] Analisar e comentar as distribuições observadas. *(Registrado em [`docs/eda-analysis.md`](./eda-analysis.md) Seção 5; integrar ao texto final na Issue #7.)*
+- [x] Definir um **modelo paramétrico candidato** (Normal, Gamma, Binomial, etc.) para cada uma das **5 variáveis** a partir dos gráficos. *(Registrado em [`docs/decisions.md`](./decisions.md) `D08` e [`docs/eda-analysis.md`](./eda-analysis.md) Seção 5.)*
 
 ### 3.2 Máxima Verossimilhança (MLE)
 - [ ] Definir e calcular o estimador $\hat{\theta}_{\text{MLE}}$ para cada modelo escolhido; apresentar valores numéricos.

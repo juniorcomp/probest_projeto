@@ -105,3 +105,36 @@ Selecionou-se o par **`client13` e `client10`** tanto para a **Parte 1** (gráfi
    - Em *throughput* e *RTT*, `client13` representa um perfil **unimodal e concentrado** (ideal para testar aderência limpa aos modelos Gamma e Normal), enquanto `client10` exibe **assimetria acentuada, cauda pesada e multimodalidade** induzida por roteamento (`~15 ms` vs. `~227 ms` em `server04–06`), permitindo discutir objetivamente nos QQ-plots onde as hipóteses paramétricas funcionam e onde falham.
    - Em *perda de pacotes*, `client13` apresenta perda crônica (~`5,34%`, raramente zero), enquanto `client10` concentra-se próximo de zero (mediana `0,007%`) com surtos esporádicos (`p99 = 10,89%`).
 4. **Continuidade direta para a Parte 2 (LRT):** usar o mesmo par `client13` vs. `client10` na Seção 6 conecta os modelos ajustados na Parte 1 aos testes de hipótese para igualdade de taxas ($\beta_A = \beta_B$ em throughput) e igualdade de médias ($\mu_A = \mu_B$ em RTT).
+
+
+---
+
+## 5. Análise Gráfica das Distribuições e Modelos Paramétricos Candidatos (`D08`)
+
+As seis figuras geradas via [`src/plots.py`](../src/plots.py) em `reports/figures/` confirmam visualmente os padrões observados nas tabelas descritivas e fundamentam a escolha dos modelos paramétricos da Seção 3.1:
+
+1. **Histogramas de Throughput ([`eda_hist_throughput_client13_vs_client10.png`](../reports/figures/eda_hist_throughput_client13_vs_client10.png)):**
+   - **`client13`:** distribuição fortemente concentrada próximo ao teto de `600 Mbps` no download (média `593,93 Mbps`, mediana `596,14 Mbps`) e `300 Mbps` no upload (média `294,76 Mbps`, mediana `298,96 Mbps`), com raros outliers na cauda esquerda (`132,99 Mbps` em download; `56,83 Mbps` em upload).
+   - **`client10`:** comportamento multimodal no download (picos próximos a `80 Mbps` — associados aos servidores remotos — e `420 Mbps`, média `231,79 Mbps` vs. mediana `221,14 Mbps`) e assimetria negativa pronunciada no upload (média `37,35 Mbps` < mediana `40,76 Mbps`, teto em `46,52 Mbps`).
+2. **Histogramas de RTT e Cauda `P99` ([`eda_hist_rtt_client13_vs_client10.png`](../reports/figures/eda_hist_rtt_client13_vs_client10.png)):**
+   - **`client13`:** núcleo unimodal compacto entre `7 ms` e `20 ms` tanto no download (média `11,75 ms`, mediana `11,93 ms`, `p99 = 20,23 ms`) quanto no upload (média `12,99 ms`, mediana `14,28 ms`, `p99 = 23,67 ms`), com poucos outliers até ~`117 ms`.
+   - **`client10`:** separação bimodal nítida entre o bloco local/misto (`~10–25 ms`, mediana `15,27 ms` em download e `16,56 ms` em upload) e o bloco remoto `server04–06` (`~215–255 ms`), puxando a média para `87,20 ms` (download) e `67,73 ms` (upload) e o `p99` para `246,04 ms` e `247,18 ms`.
+3. **Histogramas de Perda de Pacotes ([`eda_hist_packet_loss_client13_vs_client10.png`](../reports/figures/eda_hist_packet_loss_client13_vs_client10.png)):**
+   - **`client13`:** apenas `0,2%` de zeros exatos, concentrando-se em torno de `3%–7%` (média `5,34%`, mediana `5,55%`).
+   - **`client10`:** forte inflação de zeros (`33,0%` de medições com perda exata `0%`, mediana `0,01%`), mas com cauda longa esporádica até ~`19,3%` (média `1,48%`, massa secundária em `5%–8%`).
+4. **Boxplots Comparativos e Panorama Geral ([`eda_box_metrics_client13_vs_client10.png`](../reports/figures/eda_box_metrics_client13_vs_client10.png) e [`eda_box_overview_clientes_servidores.png`](../reports/figures/eda_box_overview_clientes_servidores.png)):**
+   - Os boxplots das 5 métricas evidenciam a distância de escala e dispersão entre `client13` (IIQ estreito em vazão e RTT, perda elevada consistente) e `client10` (IIQ amplo em download e RTT de download, upload comprimido abaixo de `50 Mbps` e dezenas de outliers superiores em perda).
+   - O panorama geral dos 13 clientes e 7 servidores confirma visualmente os **3 clusters de servidores** (`server01–03` locais rápidos, `server04–06` remotos de alta latência/baixa vazão e `server07` misto dominante) e mostra como `client13` escapa da penalidade de latência observada nos demais clientes.
+5. **Scatter Plot Throughput vs. RTT de Download ([`eda_scatter_throughput_vs_rtt_client13_vs_client10.png`](../reports/figures/eda_scatter_throughput_vs_rtt_client13_vs_client10.png)):**
+   - Ambos os clientes exibem correlação monotônica negativa moderada a forte segundo Spearman: $\rho_s = -0{,}528$ (`client13`, $n = 644$) e $\rho_s = -0{,}595$ (`client10`, $n = 664$).
+   - Em `client10`, fica explícito o efeito do **produto banda-atraso (BDP)** por cluster de servidor: todas as medições em `Remotos (server04–06)` (além de parte do `server07` roteado para a mesma faixa de `215–250 ms`) ficam confinadas abaixo de `~90 Mbps`, enquanto os testes com `RTT < 25 ms` alcançam até `~425 Mbps`. Já em `client13`, quase todos os servidores permanecem abaixo de `25 ms` e sustentam `~580–601 Mbps`.
+
+### Tabela de Modelos Paramétricos Candidatos (`D08`)
+
+| Variável | Modelo Candidato | Suporte / Parametrização | Justificativa da EDA | Limitações Antecipadas (para Seções 3.2–3.3) |
+| :--- | :--- | :--- | :--- | :--- |
+| `download_throughput_bps` | **$\text{Gamma}(k, \beta)$** | $y > 0$, shape $k > 0$, rate $\beta > 0$ | Variável estritamente positiva e contínua; acomoda assimetria e caudas de taxa de transmissão (Seções 4.3 e 6.1). | Unimodal: não captura diretamente a bimodalidade de `client10` (`~80` vs. `~420 Mbps`) nem concentração abrupta de `client13` no teto de `600 Mbps`. |
+| `upload_throughput_bps` | **$\text{Gamma}(k, \beta)$** | $y > 0$, shape $k > 0$, rate $\beta > 0$ | Mesmo suporte estritamente positivo; mantém simetria de modelagem com download e com o LRT Gama–Gama. | Assimetria à esquerda (teto de banda em `~300 Mbps` para `client13` e `~46 Mbps` para `client10`) tende a aparecer nos QQ-plots. |
+| `rtt_download_sec` | **$\mathcal{N}(\mu, \sigma^2)$** | $r \in \mathbb{R}$, média $\mu$, variância $\sigma^2$ | Alinhado às Seções 4.1 e 6.2; representa bem o núcleo simétrico de `client13` (`11,75 ± 5,66 ms`). | Suporte inclui negativos (irrelevante quando $\mu \gg \sigma$, mas problemático quando $\sigma > \mu$ como em `client10`), e falha na bimodalidade `15 ms` vs. `225 ms`. |
+| `rtt_upload_sec` | **$\mathcal{N}(\mu, \sigma^2)$** | $r \in \mathbb{R}$, média $\mu$, variância $\sigma^2$ | Mesmo modelo de latência (Seções 4.1 e 6.2); ajusta o núcleo unimodal de `client13` (`12,99 ± 4,99 ms`). | Caudas pesadas e segundo modo em `~225 ms` (`client10`) causarão desvios nas caudas do QQ-plot Normal. |
+| `packet_loss_percent` | **$\text{Binomial}(n_t, p)$** | $p = \text{loss\%}/100 \in [0,1]$, $X_t \sim \text{Bin}(n_t, p)$ | Proporção limitada a $[0, 1]$, compatível com a prior conjugada Beta na Seção 4.2 (com $n_t$ fixo a confirmar em `D05`). | Assume probabilidade $p$ constante (i.i.d.) e $n_t$ fixo; subestima sobredispersão e excesso de zeros em `client10` (`33,0%` zeros vs. picos de `19%`). |

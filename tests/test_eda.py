@@ -22,7 +22,7 @@ def test_compute_series_stats_exact_values_and_ddof1() -> None:
 
     clean = np.array([10.0, 20.0, 30.0, 40.0])
     for q in (0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99):
-        key = f"p{int(round(q * 100)):02d}"
+        key = f"p{round(q * 100):02d}"
         assert stats[key] == pytest.approx(float(np.quantile(clean, q)))
 
 

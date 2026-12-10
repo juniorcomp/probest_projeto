@@ -49,12 +49,16 @@ def _synthetic_raw_df() -> pd.DataFrame:
     )
 
 
-def test_clean_replaces_negative_sentinels_per_column_and_preserves_valid_direction() -> None:
+def test_clean_replaces_negative_sentinels_per_column_and_preserves_valid_direction() -> (
+    None
+):
     clean_df, sentinel_counts = clean_ndt_dataframe(_synthetic_raw_df())
 
     assert len(clean_df) == 3
 
-    row_aug05 = clean_df.loc[clean_df["timestamp"] == pd.Timestamp("2025-08-05 10:00:00+00:00")].iloc[0]
+    row_aug05 = clean_df.loc[
+        clean_df["timestamp"] == pd.Timestamp("2025-08-05 10:00:00+00:00")
+    ].iloc[0]
     assert row_aug05["download_throughput_bps"] == pytest.approx(500_000_000.0)
     assert row_aug05["rtt_download_sec"] == pytest.approx(0.015)
     assert np.isnan(row_aug05["upload_throughput_bps"])
@@ -62,7 +66,9 @@ def test_clean_replaces_negative_sentinels_per_column_and_preserves_valid_direct
     assert row_aug05["packet_loss_percent"] == pytest.approx(0.0)
     assert row_aug05["packet_loss_frac"] == pytest.approx(0.0)
 
-    row_aug01 = clean_df.loc[clean_df["timestamp"] == pd.Timestamp("2025-08-01 08:00:00+00:00")].iloc[0]
+    row_aug01 = clean_df.loc[
+        clean_df["timestamp"] == pd.Timestamp("2025-08-01 08:00:00+00:00")
+    ].iloc[0]
     assert np.isnan(row_aug01["download_throughput_bps"])
     assert np.isnan(row_aug01["rtt_download_sec"])
     assert np.isnan(row_aug01["packet_loss_percent"])
@@ -70,7 +76,9 @@ def test_clean_replaces_negative_sentinels_per_column_and_preserves_valid_direct
     assert row_aug01["upload_throughput_bps"] == pytest.approx(250_000_000.0)
     assert row_aug01["rtt_upload_sec"] == pytest.approx(0.012)
 
-    row_aug03 = clean_df.loc[clean_df["timestamp"] == pd.Timestamp("2025-08-03 12:00:00+00:00")].iloc[0]
+    row_aug03 = clean_df.loc[
+        clean_df["timestamp"] == pd.Timestamp("2025-08-03 12:00:00+00:00")
+    ].iloc[0]
     assert row_aug03["packet_loss_frac"] == pytest.approx(0.025)
 
     assert sentinel_counts == {
@@ -108,7 +116,7 @@ def test_temporal_train_test_split_sorts_and_respects_ratio() -> None:
     assert test_df["timestamp"].is_monotonic_increasing
     assert train_df["timestamp"].max() < test_df["timestamp"].min()
     combined = sorted(list(train_df["timestamp"]) + list(test_df["timestamp"]))
-    assert combined == sorted(list(timestamps))
+    assert combined == sorted(timestamps)
 
 
 def test_prepare_clean_dataset_real_csv_smoke(tmp_path) -> None:

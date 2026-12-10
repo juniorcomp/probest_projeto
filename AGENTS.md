@@ -9,6 +9,7 @@ Regras operacionais sempre ativas neste repositório para manter rigor estatíst
 - [`docs/math-reference.md`](./docs/math-reference.md): fonte única de verdade para fórmulas (Normal–Normal, Beta–Binomial, Gama–Gama e LRT) e mapeamento para Python.
 - [`docs/decisions.md`](./docs/decisions.md): decisões metodológicas em aberto/definidas (`D01`–`D06`).
 - [`docs/ai-usage-log.md`](./docs/ai-usage-log.md): histórico contínuo para a seção obrigatória de uso de IA.
+- [`docs/prompt-decisions-log.md`](./docs/prompt-decisions-log.md): histórico cronológico das decisões e alternativas discutidas durante os prompts.
 - [`README.md`](./README.md): guia de reprodução do projeto (será o ponto de entrada do link de código entregue no relatório).
 
 ## 2. Regras de Engenharia e Boas Práticas de Programação
@@ -91,5 +92,5 @@ Antes de encerrar uma fase ou abrir PR para `main`, verificar:
 2. `ruff check` e `ruff format --check` sem erros.
 3. Tabelas e figuras da fase foram regeneradas via script em `src/` (sem valores digitados manualmente).
 4. `reports/latex/` compila sem erros e está sincronizado com `reports/markdown/`.
-5. `docs/decisions.md` e `docs/ai-usage-log.md` foram atualizados.
+5. `docs/decisions.md`, `docs/prompt-decisions-log.md` e `docs/ai-usage-log.md` foram atualizados.
 6. Commits seguem Conventional Commits e não há lixo temporário ou outputs pesados rastreados no Git.

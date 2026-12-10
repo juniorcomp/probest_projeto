@@ -20,7 +20,7 @@ EDA_QUANTILES: tuple[float, ...] = (0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99)
 
 
 def _quantile_col(q: float) -> str:
-    return f"p{int(round(q * 100)):02d}"
+    return f"p{round(q * 100):02d}"
 
 
 def compute_series_stats(
@@ -69,7 +69,9 @@ def _metric_row(
     display_units: bool,
 ) -> dict[str, float | str]:
     factor = float(DISPLAY_UNIT_SPECS[metric]["factor"]) if display_units else 1.0
-    unit = str(DISPLAY_UNIT_SPECS[metric]["unit"]) if display_units else SI_UNITS[metric]
+    unit = (
+        str(DISPLAY_UNIT_SPECS[metric]["unit"]) if display_units else SI_UNITS[metric]
+    )
     stats = compute_series_stats(df[metric] * factor, quantiles=quantiles)
     return {"metric": metric, "unit": unit, **stats}
 
@@ -107,7 +109,9 @@ def run_eda_tables(
     tables_dir: Path | str = PROJECT_ROOT / "reports" / "tables",
 ) -> dict[str, pd.DataFrame]:
     """Generate the clean dataset and export all Section 3.1 EDA summary CSVs."""
-    clean_df, sentinel_counts = prepare_clean_dataset(raw_path=raw_path, out_path=processed_path)
+    clean_df, sentinel_counts = prepare_clean_dataset(
+        raw_path=raw_path, out_path=processed_path
+    )
     out_dir = Path(tables_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -125,9 +129,13 @@ def run_eda_tables(
         "eda_overall_si": summarize_overall(clean_df, display_units=False),
         "eda_overall_display": summarize_overall(clean_df, display_units=True),
         "eda_by_client_si": summarize_by_group(clean_df, "client", display_units=False),
-        "eda_by_client_display": summarize_by_group(clean_df, "client", display_units=True),
+        "eda_by_client_display": summarize_by_group(
+            clean_df, "client", display_units=True
+        ),
         "eda_by_server_si": summarize_by_group(clean_df, "server", display_units=False),
-        "eda_by_server_display": summarize_by_group(clean_df, "server", display_units=True),
+        "eda_by_server_display": summarize_by_group(
+            clean_df, "server", display_units=True
+        ),
     }
 
     for name, table_df in tables.items():
