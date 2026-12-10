@@ -154,3 +154,40 @@ def test_mle_plot_validation_errors(tmp_path: Path) -> None:
             clients=(),
             out_path=tmp_path / "empty_clients.png",
         )
+
+    with pytest.raises(ValueError, match="Missing required column"):
+        plot_mle_diagnostics_variable(
+            df.drop(columns=["rtt_download_sec"]),
+            metric="rtt_download_sec",
+            out_path=tmp_path / "missing_metric_col.png",
+        )
+
+
+def test_mle_plot_single_client_custom_pair_and_zero_binomial(tmp_path: Path) -> None:
+    df = _make_synthetic_df()
+
+    single = plot_mle_diagnostics_variable(
+        df,
+        metric="rtt_download_sec",
+        clients=("client13",),
+        out_path=tmp_path / "single_client.png",
+    )
+    assert single.exists() and single.stat().st_size > 1000
+
+    custom = plot_mle_diagnostics_variable(
+        df,
+        metric="upload_throughput_bps",
+        clients=("client01", "client13"),
+        out_path=tmp_path / "custom_pair.png",
+    )
+    assert custom.exists() and custom.stat().st_size > 1000
+
+    all_zero = df.copy()
+    all_zero["packet_loss_percent"] = 0.0
+    zero_bin = plot_mle_diagnostics_variable(
+        all_zero,
+        metric="packet_loss_percent",
+        clients=("client13", "client10"),
+        out_path=tmp_path / "zero_binomial.png",
+    )
+    assert zero_bin.exists() and zero_bin.stat().st_size > 1000
