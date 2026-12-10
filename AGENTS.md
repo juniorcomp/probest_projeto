@@ -7,7 +7,7 @@ Regras operacionais sempre ativas neste repositório para manter rigor estatíst
 - [`docs/context.md`](./docs/context.md): contexto da disciplina, regras de entrega (PDF único, prazo 20/12/2026 23:59) e perfil verificado do dataset `data/raw/ndt_tests_corrigido.csv`.
 - [`docs/project-spec.md`](./docs/project-spec.md): checklist completo das entregas da Parte 1 e Parte 2.
 - [`docs/math-reference.md`](./docs/math-reference.md): fonte única de verdade para fórmulas (Normal–Normal, Beta–Binomial, Gama–Gama e LRT) e mapeamento para Python.
-- [`docs/decisions.md`](./docs/decisions.md): decisões metodológicas em aberto/definidas (`D01`–`D08`).
+- [`docs/decisions.md`](./docs/decisions.md): decisões metodológicas em aberto/definidas (`D01`–`D09`).
 - [`docs/ai-usage-log.md`](./docs/ai-usage-log.md): histórico contínuo para a seção obrigatória de uso de IA.
 - [`docs/prompt-decisions-log.md`](./docs/prompt-decisions-log.md): histórico cronológico das decisões e alternativas discutidas durante os prompts.
 - [`README.md`](./README.md): guia de reprodução do projeto (será o ponto de entrada do link de código entregue no relatório).

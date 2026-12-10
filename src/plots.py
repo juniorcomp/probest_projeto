@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import matplotlib
@@ -19,6 +20,14 @@ from src.data import (
     PROCESSED_CSV_PATH,
     PROJECT_ROOT,
     SELECTED_CLIENTS,
+)
+from src.mle import (
+    BINOMIAL_N_T,
+    MLE_MODEL_SPECS,
+    fit_binomial_mle,
+    fit_gamma_mle,
+    fit_normal_mle,
+    loss_percent_to_counts,
 )
 
 FIGURES_DIR = PROJECT_ROOT / "reports" / "figures"
@@ -691,7 +700,361 @@ def generate_eda_figures(
     }
 
 
+_MLE_METRIC_TITLES: dict[str, tuple[str, str, str]] = {
+    "download_throughput_bps": (
+        "diag_download_throughput",
+        "Throughput de Download",
+        "Gamma(k, β)",
+    ),
+    "upload_throughput_bps": (
+        "diag_upload_throughput",
+        "Throughput de Upload",
+        "Gamma(k, β)",
+    ),
+    "rtt_download_sec": ("diag_rtt_download", "RTT de Download", "Normal(μ, σ²)"),
+    "rtt_upload_sec": ("diag_rtt_upload", "RTT de Upload", "Normal(μ, σ²)"),
+    "packet_loss_percent": (
+        "diag_packet_loss",
+        "Perda de Pacotes",
+        "Binomial(n_t, p)",
+    ),
+}
+
+
+def _add_mle_zoom_inset(
+    ax: plt.Axes,
+    values: np.ndarray,
+    pdf_fn: Callable[[np.ndarray], np.ndarray],
+    bar_color: str,
+) -> None:
+    v_min = float(np.min(values))
+    v_max = float(np.max(values))
+    p01, p99_core = np.quantile(values, [0.01, 0.99])
+    if (
+        values.size < 10
+        or v_max <= v_min
+        or p99_core <= p01
+        or (p99_core - p01) >= 0.40 * (v_max - v_min)
+    ):
+        return
+    core = values[(values >= p01) & (values <= p99_core)]
+    if core.size < 5:
+        return
+    median_val = float(np.median(values))
+    bounds = (
+        [0.12, 0.22, 0.48, 0.48]
+        if median_val > 0.5 * (v_min + v_max)
+        else [0.44, 0.22, 0.50, 0.48]
+    )
+    edges = np.linspace(float(p01), float(p99_core), 21)
+    bin_width = float(edges[1] - edges[0])
+    weights = np.full(core.size, 1.0 / (values.size * bin_width))
+
+    inset_ax = ax.inset_axes(bounds)
+    inset_ax.hist(
+        core,
+        bins=edges,
+        weights=weights,
+        color=bar_color,
+        alpha=0.75,
+        edgecolor="white",
+        linewidth=0.5,
+    )
+    x_core = np.linspace(float(p01), float(p99_core), 200)
+    inset_ax.plot(x_core, pdf_fn(x_core), color=OKABE_ITO["dark"], linewidth=1.6)
+    inset_ax.set_title("Zoom P01–P99", fontsize=9, fontweight="bold")
+    inset_ax.tick_params(labelsize=8.5)
+    inset_ax.set_facecolor("white")
+    inset_ax.grid(True, linestyle="--", alpha=0.3)
+    for spine in inset_ax.spines.values():
+        spine.set_visible(True)
+        spine.set_color("#888888")
+        spine.set_linewidth(0.8)
+
+
+def _plot_continuous_mle_hist(
+    ax_hist: plt.Axes,
+    vals: np.ndarray,
+    x_grid: np.ndarray,
+    pdf_fn: Callable[[np.ndarray], np.ndarray],
+    bar_color: str,
+    curve_label: str,
+    xlabel: str,
+) -> None:
+    ax_hist.hist(
+        vals,
+        bins=30,
+        density=True,
+        color=bar_color,
+        alpha=0.70,
+        edgecolor="white",
+        linewidth=0.6,
+        label="Empírico",
+    )
+    ax_hist.plot(
+        x_grid,
+        pdf_fn(x_grid),
+        color=OKABE_ITO["dark"],
+        linewidth=2.0,
+        label=curve_label,
+    )
+    ax_hist.set_xlabel(xlabel)
+    ax_hist.set_ylabel("Densidade")
+    _, y_top = ax_hist.get_ylim()
+    ax_hist.set_ylim(0, y_top * 1.24)
+    ax_hist.legend(loc="upper center", frameon=True, framealpha=0.94)
+    _add_mle_zoom_inset(ax_hist, vals, pdf_fn, bar_color)
+
+
+def _add_binomial_zero_zoom_inset(
+    ax: plt.Axes,
+    counts: np.ndarray,
+    n_t: int,
+    p_hat: float,
+    bar_color: str,
+    zoom_max: int = 35,
+) -> None:
+    zoom_core = counts[counts <= zoom_max]
+    if zoom_core.size == 0:
+        return
+    zoom_edges = np.arange(-0.5, zoom_max + 1.5, 1.0)
+    zoom_weights = np.full(zoom_core.size, 1.0 / counts.size)
+    inset_ax = ax.inset_axes([0.44, 0.22, 0.52, 0.50])
+    inset_ax.hist(
+        zoom_core,
+        bins=zoom_edges,
+        weights=zoom_weights,
+        color=bar_color,
+        alpha=0.78,
+        edgecolor="white",
+        linewidth=0.4,
+    )
+    k_zoom = np.arange(0, zoom_max + 1)
+    inset_ax.plot(
+        k_zoom,
+        stats.binom.pmf(k_zoom, n=n_t, p=p_hat),
+        color=OKABE_ITO["dark"],
+        linewidth=1.5,
+        drawstyle="steps-mid",
+        marker="o",
+        markersize=2.5,
+    )
+    inset_ax.set_xlim(-0.8, zoom_max + 0.8)
+    inset_ax.set_title(f"Zoom x_t ∈ [0, {zoom_max}]", fontsize=9, fontweight="bold")
+    inset_ax.tick_params(labelsize=8.5)
+    inset_ax.set_facecolor("white")
+    inset_ax.grid(True, linestyle="--", alpha=0.3)
+    for spine in inset_ax.spines.values():
+        spine.set_visible(True)
+        spine.set_color("#888888")
+        spine.set_linewidth(0.8)
+
+
+def plot_mle_diagnostics_variable(
+    df: pd.DataFrame,
+    metric: str,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    n_t: int = BINOMIAL_N_T,
+    out_path: Path | str | None = None,
+) -> Path:
+    """Plot len(clients)x2 MLE diagnostics (Hist+PDF/PMF and QQ-plot) for one metric."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
+    if metric not in MLE_MODEL_SPECS:
+        raise ValueError(f"Unsupported metric for MLE diagnostics: '{metric}'.")
+    if "client" not in df.columns or metric not in df.columns:
+        raise ValueError(f"Missing required column(s) for metric='{metric}'.")
+
+    apply_publication_style()
+    model_kind = MLE_MODEL_SPECS[metric]
+    slug, display_name, model_label = _MLE_METRIC_TITLES[metric]
+    clients_slug = "_vs_".join(clients)
+    target_path = (
+        Path(out_path)
+        if out_path is not None
+        else FIGURES_DIR / f"mle_{slug}_{clients_slug}.png"
+    )
+
+    fig, axes = plt.subplots(
+        len(clients),
+        2,
+        figsize=(12.0, 3.8 * len(clients)),
+        constrained_layout=True,
+    )
+    axes_2d = np.atleast_2d(axes)
+
+    for row_idx, client in enumerate(clients):
+        ax_hist = axes_2d[row_idx, 0]
+        ax_qq = axes_2d[row_idx, 1]
+        color = _CLIENT_ACCENT_COLORS[row_idx % len(_CLIENT_ACCENT_COLORS)]
+
+        if model_kind == "gamma":
+            vals = _extract_client_series(df, client, metric, display_units=True)
+            unit = str(DISPLAY_UNIT_SPECS[metric]["unit"])
+            xlabel = _metric_label(metric)
+            res = fit_gamma_mle(vals, unit=unit)
+            x_grid = np.linspace(
+                max(float(vals.min()) * 0.92, 1e-9), float(vals.max()) * 1.03, 300
+            )
+
+            def gamma_pdf(
+                x: np.ndarray, a: float = res.k, sc: float = res.scale
+            ) -> np.ndarray:
+                return stats.gamma.pdf(x, a=a, loc=0.0, scale=sc)
+
+            curve_label = f"Gamma MLE (k={res.k:.2f}, β={res.beta:.4f} 1/{unit})"
+            _plot_continuous_mle_hist(
+                ax_hist, vals, x_grid, gamma_pdf, color, curve_label, xlabel
+            )
+
+            probs = (np.arange(1, vals.size + 1) - 0.5) / vals.size
+            emp_q = np.sort(vals)
+            theo_q = stats.gamma.ppf(probs, a=res.k, loc=0.0, scale=res.scale)
+            qq_xlabel = f"Quantis Teóricos — Gamma ({unit})"
+            qq_ylabel = f"Quantis Empíricos ({unit})"
+
+        elif model_kind == "normal":
+            vals = _extract_client_series(df, client, metric, display_units=True)
+            unit = str(DISPLAY_UNIT_SPECS[metric]["unit"])
+            xlabel = _metric_label(metric)
+            res_n = fit_normal_mle(vals, unit=unit)
+            x_lo = min(0.0, float(vals.min()))
+            x_hi = float(vals.max()) * 1.05
+            x_grid = np.linspace(x_lo, x_hi, 300)
+
+            def normal_pdf(
+                x: np.ndarray, mu: float = res_n.mu, sg: float = res_n.sigma
+            ) -> np.ndarray:
+                return stats.norm.pdf(x, loc=mu, scale=sg)
+
+            curve_label = f"Normal MLE (μ={res_n.mu:.2f}, σ={res_n.sigma:.2f} {unit})"
+            _plot_continuous_mle_hist(
+                ax_hist, vals, x_grid, normal_pdf, color, curve_label, xlabel
+            )
+
+            probs = (np.arange(1, vals.size + 1) - 0.5) / vals.size
+            emp_q = np.sort(vals)
+            theo_q = stats.norm.ppf(probs, loc=res_n.mu, scale=res_n.sigma)
+            qq_xlabel = f"Quantis Teóricos — Normal ({unit})"
+            qq_ylabel = f"Quantis Empíricos ({unit})"
+
+        else:
+            raw_pct = _extract_client_series(df, client, metric, display_units=True)
+            res_b = fit_binomial_mle(raw_pct / 100.0, n_t=n_t)
+            counts = loss_percent_to_counts(raw_pct, n_t=n_t)
+            ppf_999 = stats.binom.ppf(0.999, n_t, res_b.p_hat)
+            k_max = max(
+                int(counts.max()),
+                int(ppf_999) if np.isfinite(ppf_999) else 0,
+                1,
+            )
+            step = max(1, math.ceil((k_max + 1) / 40))
+            bin_edges = np.arange(-0.5, k_max + step + 0.5, step)
+            k_grid = np.arange(0, k_max + 1)
+            pmf = stats.binom.pmf(k_grid, n=n_t, p=res_b.p_hat)
+            curve_label = f"Binomial MLE (p̂={res_b.p_hat:.4f}, n_t={n_t})"
+            ax_hist.hist(
+                counts,
+                bins=bin_edges,
+                density=True,
+                color=color,
+                alpha=0.70,
+                edgecolor="white",
+                linewidth=0.6,
+                label="Empírico",
+            )
+            pmf_kwargs: dict[str, object] = {
+                "color": OKABE_ITO["dark"],
+                "linewidth": 2.0,
+                "drawstyle": "steps-mid",
+                "label": curve_label,
+            }
+            if k_max <= 40:
+                pmf_kwargs["marker"] = "o"
+                pmf_kwargs["markersize"] = 3.5
+            ax_hist.plot(k_grid, pmf, **pmf_kwargs)
+            ax_hist.set_xlabel(f"Contagem de Pacotes Perdidos x_t (n_t = {n_t})")
+            ax_hist.set_ylabel("Probabilidade / Densidade")
+            _, y_top = ax_hist.get_ylim()
+            ax_hist.set_ylim(0, y_top * 1.24)
+            ax_hist.legend(loc="upper center", frameon=True, framealpha=0.94)
+            if float((counts == 0).mean()) >= 0.10 and k_max > 40:
+                _add_binomial_zero_zoom_inset(
+                    ax_hist, counts, n_t=n_t, p_hat=res_b.p_hat, bar_color=color
+                )
+
+            probs = (np.arange(1, counts.size + 1) - 0.5) / counts.size
+            emp_q = np.sort(counts.astype(float))
+            theo_q = stats.binom.ppf(probs, n=n_t, p=res_b.p_hat)
+            qq_xlabel = f"Quantis Teóricos — Binomial (contagem, n_t={n_t})"
+            qq_ylabel = f"Quantis Empíricos (contagem, n_t={n_t})"
+
+        n_obs = emp_q.size
+        ax_hist.set_title(f"{client} — Ajuste {model_label} (n={n_obs})")
+
+        ax_qq.scatter(
+            theo_q,
+            emp_q,
+            color=color,
+            s=18,
+            alpha=0.65,
+            edgecolors="white",
+            linewidths=0.35,
+            label="Dados empíricos",
+        )
+        lo = min(float(theo_q.min()), float(emp_q.min()))
+        hi = max(float(theo_q.max()), float(emp_q.max()))
+        if lo == hi:
+            lo, hi = lo - 0.5, hi + 0.5
+        ax_qq.plot(
+            [lo, hi],
+            [lo, hi],
+            color=OKABE_ITO["dark"],
+            linestyle="--",
+            linewidth=1.6,
+            label="Identidade (y = x)",
+        )
+        y_lo, y_hi = ax_qq.get_ylim()
+        y_span = max(y_hi - y_lo, 1.0)
+        ax_qq.set_ylim(y_lo, y_hi + 0.22 * y_span)
+        ax_qq.set_title(f"{client} — QQ-plot {model_label}")
+        ax_qq.set_xlabel(qq_xlabel)
+        ax_qq.set_ylabel(qq_ylabel)
+        ax_qq.legend(loc="upper center", ncol=2, frameon=True, framealpha=0.94)
+
+    clients_label = " vs. ".join(clients)
+    fig.suptitle(
+        f"Diagnóstico MLE ({model_label}) — {display_name}: {clients_label}",
+        fontsize=13,
+    )
+    return _save_figure(fig, target_path)
+
+
+def generate_mle_figures(
+    df: pd.DataFrame | None = None,
+    clean_path: Path | str = PROCESSED_CSV_PATH,
+    figures_dir: Path | str = FIGURES_DIR,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    n_t: int = BINOMIAL_N_T,
+) -> dict[str, Path]:
+    """Generate all Section 3.2 MLE diagnostic figures into reports/figures/."""
+    source_df = pd.read_csv(clean_path) if df is None else df
+    out_dir = Path(figures_dir)
+    clients_slug = "_vs_".join(clients)
+    exported: dict[str, Path] = {}
+    for metric, (slug, _, _) in _MLE_METRIC_TITLES.items():
+        exported[slug] = plot_mle_diagnostics_variable(
+            source_df,
+            metric=metric,
+            clients=clients,
+            n_t=n_t,
+            out_path=out_dir / f"mle_{slug}_{clients_slug}.png",
+        )
+    return exported
+
+
 if __name__ == "__main__":
-    exported = generate_eda_figures()
-    for name, fig_path in exported.items():
+    eda_exported = generate_eda_figures()
+    mle_exported = generate_mle_figures()
+    for name, fig_path in {**eda_exported, **mle_exported}.items():
         print(f"Exported {name}: {fig_path}")

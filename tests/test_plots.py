@@ -8,12 +8,14 @@ import pytest
 
 from src.plots import (
     generate_eda_figures,
+    generate_mle_figures,
     plot_eda_boxplots_overview,
     plot_eda_boxplots_selected,
     plot_eda_histograms_packet_loss,
     plot_eda_histograms_rtt,
     plot_eda_histograms_throughput,
     plot_eda_scatter_throughput_vs_rtt,
+    plot_mle_diagnostics_variable,
 )
 
 
@@ -120,3 +122,72 @@ def test_plots_edge_case_validation(tmp_path: Path) -> None:
     all_nan.loc[all_nan["client"] == "client13", "rtt_download_sec"] = np.nan
     with pytest.raises(ValueError, match="No finite observations"):
         plot_eda_histograms_rtt(all_nan, out_path=tmp_path / "all_nan.png")
+
+
+def test_generate_mle_figures_outputs_and_immutability(tmp_path: Path) -> None:
+    df = _make_synthetic_df()
+    df_before = df.copy(deep=True)
+
+    outputs = generate_mle_figures(df, figures_dir=tmp_path)
+
+    assert len(outputs) == 5
+    for path in outputs.values():
+        assert path.exists()
+        assert path.suffix == ".png"
+        assert path.stat().st_size > 1000
+
+    pd.testing.assert_frame_equal(df, df_before)
+
+
+def test_mle_plot_validation_errors(tmp_path: Path) -> None:
+    df = _make_synthetic_df()
+
+    with pytest.raises(ValueError, match="Unsupported metric"):
+        plot_mle_diagnostics_variable(
+            df, metric="unknown_metric", out_path=tmp_path / "bad_metric.png"
+        )
+
+    with pytest.raises(ValueError, match="cannot be empty"):
+        plot_mle_diagnostics_variable(
+            df,
+            metric="download_throughput_bps",
+            clients=(),
+            out_path=tmp_path / "empty_clients.png",
+        )
+
+    with pytest.raises(ValueError, match="Missing required column"):
+        plot_mle_diagnostics_variable(
+            df.drop(columns=["rtt_download_sec"]),
+            metric="rtt_download_sec",
+            out_path=tmp_path / "missing_metric_col.png",
+        )
+
+
+def test_mle_plot_single_client_custom_pair_and_zero_binomial(tmp_path: Path) -> None:
+    df = _make_synthetic_df()
+
+    single = plot_mle_diagnostics_variable(
+        df,
+        metric="rtt_download_sec",
+        clients=("client13",),
+        out_path=tmp_path / "single_client.png",
+    )
+    assert single.exists() and single.stat().st_size > 1000
+
+    custom = plot_mle_diagnostics_variable(
+        df,
+        metric="upload_throughput_bps",
+        clients=("client01", "client13"),
+        out_path=tmp_path / "custom_pair.png",
+    )
+    assert custom.exists() and custom.stat().st_size > 1000
+
+    all_zero = df.copy()
+    all_zero["packet_loss_percent"] = 0.0
+    zero_bin = plot_mle_diagnostics_variable(
+        all_zero,
+        metric="packet_loss_percent",
+        clients=("client13", "client10"),
+        out_path=tmp_path / "zero_binomial.png",
+    )
+    assert zero_bin.exists() and zero_bin.stat().st_size > 1000

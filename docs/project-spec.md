@@ -20,10 +20,10 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 - [x] Definir um **modelo paramétrico candidato** (Normal, Gamma, Binomial, etc.) para cada uma das **5 variáveis** a partir dos gráficos. *(Registrado em [`docs/decisions.md`](./decisions.md) `D08` e [`docs/eda-analysis.md`](./eda-analysis.md) Seção 5.)*
 
 ### 3.2 Máxima Verossimilhança (MLE)
-- [ ] Definir e calcular o estimador $\hat{\theta}_{\text{MLE}}$ para cada modelo escolhido; apresentar valores numéricos.
-- [ ] Avaliação do ajuste — criar gráficos diagnósticos para cada modelo:
-  - [ ] Histograma dos dados reais + função densidade/massa de probabilidade (PDF/PMF) ajustada com $\hat{\theta}_{\text{MLE}}$.
-  - [ ] **QQ-plot** dos dados reais versus quantis teóricos do modelo ajustado.
+- [x] Definir e calcular o estimador $\hat{\theta}_{\text{MLE}}$ para cada modelo escolhido; apresentar valores numéricos. *(Implementado em [`src/mle.py`](../src/mle.py) com tabelas exportadas em [`reports/tables/mle_estimates_display.csv`](../reports/tables/mle_estimates_display.csv) e [`reports/tables/mle_estimates_si.csv`](../reports/tables/mle_estimates_si.csv); notas em [`docs/mle-analysis.md`](./mle-analysis.md).)*
+- [x] Avaliação do ajuste — criar gráficos diagnósticos para cada modelo:
+  - [x] Histograma dos dados reais + função densidade/massa de probabilidade (PDF/PMF) ajustada com $\hat{\theta}_{\text{MLE}}$. *(Gerados em [`src/plots.py`](../src/plots.py): `reports/figures/mle_diag_*.png`.)*
+  - [x] **QQ-plot** dos dados reais versus quantis teóricos do modelo ajustado. *(Painel pareado em cada figura `reports/figures/mle_diag_*.png` e análise em [`docs/mle-analysis.md`](./mle-analysis.md).)*
 
 ### 3.3 Inferência Bayesiana (Priors Conjugadas)
 - [ ] Especificar uma **prior conjugada** para cada modelo e justificar brevemente os hiperparâmetros iniciais (não informativa, fracamente informativa, etc.).

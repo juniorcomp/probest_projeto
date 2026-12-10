@@ -15,7 +15,7 @@ Padrão visual único para manter todos os gráficos legíveis no PDF final (LaT
 - **Diretório de saída:** salvar exclusivamente em `reports/figures/`.
 - **Nomenclatura determinística (snake_case):**
   - EDA: `eda_<tipo>_<variavel>_<entidade>.png` (ex.: `eda_hist_rtt_download_client01.png`, `eda_box_throughput_clientes.png`).
-  - MLE: `mle_fit_<variavel>_<entidade>.png`, `mle_qq_<variavel>_<entidade>.png`.
+  - MLE: `mle_diag_<variavel>_<entidades>.png` (painel 2×2 pareando Hist+PDF/PMF e QQ-plot; ou avulsos `mle_fit_<variavel>_<entidade>.png` / `mle_qq_<variavel>_<entidade>.png`).
   - Bayes: `bayes_prior_post_<variavel>_<entidade>.png`, `bayes_pred_vs_test_<variavel>_<entidade>.png`.
   - LRT: `lrt_<variavel>_<entidadeA>_vs_<entidadeB>.png`.
 
