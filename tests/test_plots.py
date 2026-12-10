@@ -6,7 +6,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.plots import generate_eda_figures, plot_eda_boxplots_selected
+from src.plots import (
+    generate_eda_figures,
+    plot_eda_boxplots_overview,
+    plot_eda_boxplots_selected,
+    plot_eda_histograms_packet_loss,
+    plot_eda_histograms_rtt,
+    plot_eda_histograms_throughput,
+    plot_eda_scatter_throughput_vs_rtt,
+)
 
 
 def _make_synthetic_df() -> pd.DataFrame:
@@ -31,8 +39,13 @@ def _make_synthetic_df() -> pd.DataFrame:
                 }
             )
     df = pd.DataFrame(rows)
-    # Include a missing observation to confirm NaN handling matches D01.
-    df.loc[0, "rtt_download_sec"] = np.nan
+    # Inject NaNs directly into selected clients so every plot function exercises NaN filtering.
+    c13_idx = df.index[df["client"] == "client13"]
+    c10_idx = df.index[df["client"] == "client10"]
+    df.loc[c13_idx[0], "rtt_download_sec"] = np.nan
+    df.loc[c13_idx[1], "download_throughput_bps"] = np.nan
+    df.loc[c10_idx[0], "rtt_upload_sec"] = np.nan
+    df.loc[c10_idx[1], "packet_loss_percent"] = np.nan
     return df
 
 
@@ -51,9 +64,59 @@ def test_generate_eda_figures_outputs_and_immutability(tmp_path: Path) -> None:
     pd.testing.assert_frame_equal(df, df_before)
 
 
-def test_plots_raise_on_missing_client(tmp_path: Path) -> None:
+def test_plots_custom_clients_and_disjoint_clusters(tmp_path: Path) -> None:
     df = _make_synthetic_df()
-    df_only_c13 = df[df["client"] == "client13"].copy()
+    custom = ("client01", "client13")
+
+    for idx, fn in enumerate(
+        (
+            plot_eda_histograms_throughput,
+            plot_eda_histograms_rtt,
+            plot_eda_histograms_packet_loss,
+            plot_eda_boxplots_selected,
+        )
+    ):
+        out = fn(df, clients=custom, out_path=tmp_path / f"custom_{idx}.png")
+        assert out.exists() and out.stat().st_size > 1000
+
+    overview_out = plot_eda_boxplots_overview(
+        df, highlight_clients=(), out_path=tmp_path / "overview_none.png"
+    )
+    assert overview_out.exists() and overview_out.stat().st_size > 1000
+
+    # Ensure scatter legend handles all clusters even when client01 only visits server01
+    # and client10 only visits server04.
+    disjoint = df[
+        ((df["client"] == "client01") & (df["server"] == "server01"))
+        | ((df["client"] == "client10") & (df["server"] == "server04"))
+    ].copy()
+    scatter_out = plot_eda_scatter_throughput_vs_rtt(
+        disjoint,
+        clients=("client01", "client10"),
+        out_path=tmp_path / "disjoint_scatter.png",
+    )
+    assert scatter_out.exists() and scatter_out.stat().st_size > 1000
+
+
+def test_plots_edge_case_validation(tmp_path: Path) -> None:
+    df = _make_synthetic_df()
 
     with pytest.raises(ValueError, match="client10"):
-        plot_eda_boxplots_selected(df_only_c13, out_path=tmp_path / "fail.png")
+        plot_eda_boxplots_selected(
+            df[df["client"] == "client13"].copy(), out_path=tmp_path / "missing.png"
+        )
+
+    with pytest.raises(ValueError, match="exactly 2 clients"):
+        plot_eda_boxplots_selected(
+            df, clients=("client13",), out_path=tmp_path / "one_client.png"
+        )
+
+    with pytest.raises(ValueError, match="Missing required column"):
+        plot_eda_histograms_packet_loss(
+            df.drop(columns=["packet_loss_percent"]), out_path=tmp_path / "no_col.png"
+        )
+
+    all_nan = df.copy()
+    all_nan.loc[all_nan["client"] == "client13", "rtt_download_sec"] = np.nan
+    with pytest.raises(ValueError, match="No finite observations"):
+        plot_eda_histograms_rtt(all_nan, out_path=tmp_path / "all_nan.png")

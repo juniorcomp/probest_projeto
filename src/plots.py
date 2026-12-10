@@ -10,13 +10,18 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from scipy import stats
 
-from src.data import DISPLAY_UNIT_SPECS, PROCESSED_CSV_PATH, PROJECT_ROOT
+from src.data import (
+    DISPLAY_UNIT_SPECS,
+    PROCESSED_CSV_PATH,
+    PROJECT_ROOT,
+    SELECTED_CLIENTS,
+)
 
 FIGURES_DIR = PROJECT_ROOT / "reports" / "figures"
-SELECTED_CLIENTS: tuple[str, str] = ("client13", "client10")
 
 OKABE_ITO: dict[str, str] = {
     "blue": "#0072B2",
@@ -26,8 +31,22 @@ OKABE_ITO: dict[str, str] = {
     "purple": "#CC79A7",
     "yellow": "#E69F00",
     "gray": "#666666",
+    "dark": "#222222",
     "neutral": "#D0D7DE",
 }
+
+_CLIENT_ACCENT_COLORS: tuple[str, ...] = (
+    OKABE_ITO["blue"],
+    OKABE_ITO["orange"],
+    OKABE_ITO["green"],
+    OKABE_ITO["purple"],
+)
+
+_CLUSTER_DRAW_ORDER: tuple[str, ...] = (
+    "Misto (server07)",
+    "Locais (server01–03)",
+    "Remotos (server04–06)",
+)
 
 SERVER_CLUSTERS: dict[str, str] = {
     "server01": "Locais (server01–03)",
@@ -115,34 +134,40 @@ def _plot_hist_panel(
     )
     mean_val = float(np.mean(values))
     median_val = float(np.median(values))
+    p99_val = float(np.quantile(values, 0.99)) if show_p99 else None
+
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Frequência")
+    _, y_top = ax.get_ylim()
+    ax.set_ylim(0, y_top * 1.24)
+
+    # Cap vertical lines below the top legend band for clean typography.
     ax.axvline(
         mean_val,
-        color=OKABE_ITO["orange"],
+        ymax=0.80,
+        color=OKABE_ITO["dark"],
         linestyle="--",
         linewidth=1.8,
         label=f"Média: {mean_val:.2f}",
     )
     ax.axvline(
         median_val,
+        ymax=0.80,
         color=OKABE_ITO["green"],
         linestyle="-",
         linewidth=1.8,
         label=f"Mediana: {median_val:.2f}",
     )
-    if show_p99:
-        p99_val = float(np.quantile(values, 0.99))
+    if p99_val is not None:
         ax.axvline(
             p99_val,
+            ymax=0.80,
             color=OKABE_ITO["purple"],
             linestyle=":",
             linewidth=2.0,
             label=f"P99: {p99_val:.2f}",
         )
-    ax.set_title(title)
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel("Frequência")
-    _, y_top = ax.get_ylim()
-    ax.set_ylim(0, y_top * 1.22)
     ax.legend(
         loc="upper center",
         ncol=3 if show_p99 else 2,
@@ -150,13 +175,57 @@ def _plot_hist_panel(
         framealpha=0.94,
     )
 
+    v_min = float(np.min(values))
+    v_max = float(np.max(values))
+    p01, p99_core = np.quantile(values, [0.01, 0.99])
+    if (
+        values.size >= 10
+        and v_max > v_min
+        and p99_core > p01
+        and (p99_core - p01) < 0.40 * (v_max - v_min)
+    ):
+        core = values[(values >= p01) & (values <= p99_core)]
+        if core.size >= 5:
+            bounds = (
+                [0.12, 0.22, 0.48, 0.48]
+                if median_val > 0.5 * (v_min + v_max)
+                else [0.44, 0.22, 0.50, 0.48]
+            )
+            inset_ax = ax.inset_axes(bounds)
+            inset_ax.hist(
+                core,
+                bins=20,
+                color=bar_color,
+                alpha=0.80,
+                edgecolor="white",
+                linewidth=0.5,
+            )
+            if p01 <= mean_val <= p99_core:
+                inset_ax.axvline(
+                    mean_val, color=OKABE_ITO["dark"], linestyle="--", linewidth=1.4
+                )
+            if p01 <= median_val <= p99_core:
+                inset_ax.axvline(
+                    median_val, color=OKABE_ITO["green"], linestyle="-", linewidth=1.4
+                )
+            inset_ax.set_title("Zoom P01–P99", fontsize=9, fontweight="bold")
+            inset_ax.tick_params(labelsize=8.5)
+            inset_ax.set_facecolor("white")
+            inset_ax.grid(True, linestyle="--", alpha=0.3)
+            for spine in inset_ax.spines.values():
+                spine.set_visible(True)
+                spine.set_color("#888888")
+                spine.set_linewidth(0.8)
+
 
 def plot_eda_histograms_throughput(
     df: pd.DataFrame,
     clients: Sequence[str] = SELECTED_CLIENTS,
     out_path: Path | str = FIGURES_DIR / "eda_hist_throughput_client13_vs_client10.png",
 ) -> Path:
-    """Plot 2x2 download/upload throughput histograms (Mbps) for the selected clients."""
+    """Plot 2xN download/upload throughput histograms (Mbps) for the selected clients."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
     apply_publication_style()
     metrics = (
         ("download_throughput_bps", "Download"),
@@ -166,13 +235,12 @@ def plot_eda_histograms_throughput(
         2, len(clients), figsize=(11.5, 7.6), constrained_layout=True
     )
     axes_2d = np.atleast_2d(axes)
-    client_colors = (OKABE_ITO["blue"], OKABE_ITO["sky"])
 
     for row_idx, (metric, short_name) in enumerate(metrics):
         xlabel = _metric_label(metric)
         for col_idx, client in enumerate(clients):
             vals = _extract_client_series(df, client, metric, display_units=True)
-            color = client_colors[col_idx % len(client_colors)]
+            color = _CLIENT_ACCENT_COLORS[col_idx % len(_CLIENT_ACCENT_COLORS)]
             _plot_hist_panel(
                 axes_2d[row_idx, col_idx],
                 vals,
@@ -181,8 +249,9 @@ def plot_eda_histograms_throughput(
                 bar_color=color,
             )
 
+    clients_label = " vs. ".join(clients)
     fig.suptitle(
-        "Distribuição Empírica de Throughput (Mbps): client13 vs. client10", fontsize=13
+        f"Distribuição Empírica de Throughput (Mbps): {clients_label}", fontsize=13
     )
     return _save_figure(fig, out_path)
 
@@ -192,7 +261,9 @@ def plot_eda_histograms_rtt(
     clients: Sequence[str] = SELECTED_CLIENTS,
     out_path: Path | str = FIGURES_DIR / "eda_hist_rtt_client13_vs_client10.png",
 ) -> Path:
-    """Plot 2x2 download/upload RTT histograms (ms) with mean, median, and P99 markers."""
+    """Plot 2xN download/upload RTT histograms (ms) with mean, median, and P99 markers."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
     apply_publication_style()
     metrics = (
         ("rtt_download_sec", "RTT Download"),
@@ -202,13 +273,12 @@ def plot_eda_histograms_rtt(
         2, len(clients), figsize=(11.5, 7.6), constrained_layout=True
     )
     axes_2d = np.atleast_2d(axes)
-    client_colors = (OKABE_ITO["blue"], OKABE_ITO["sky"])
 
     for row_idx, (metric, short_name) in enumerate(metrics):
         xlabel = _metric_label(metric)
         for col_idx, client in enumerate(clients):
             vals = _extract_client_series(df, client, metric, display_units=True)
-            color = client_colors[col_idx % len(client_colors)]
+            color = _CLIENT_ACCENT_COLORS[col_idx % len(_CLIENT_ACCENT_COLORS)]
             _plot_hist_panel(
                 axes_2d[row_idx, col_idx],
                 vals,
@@ -218,8 +288,9 @@ def plot_eda_histograms_rtt(
                 show_p99=True,
             )
 
+    clients_label = " vs. ".join(clients)
     fig.suptitle(
-        "Distribuição Empírica de RTT (ms) e Cauda P99: client13 vs. client10",
+        f"Distribuição Empírica de RTT (ms) e Cauda P99: {clients_label}",
         fontsize=13,
     )
     return _save_figure(fig, out_path)
@@ -232,12 +303,13 @@ def plot_eda_histograms_packet_loss(
     / "eda_hist_packet_loss_client13_vs_client10.png",
 ) -> Path:
     """Plot side-by-side packet loss histograms (%) for the selected clients."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
     apply_publication_style()
     fig, axes = plt.subplots(
         1, len(clients), figsize=(11.5, 4.4), constrained_layout=True
     )
     axes_1d = np.atleast_1d(axes)
-    client_colors = (OKABE_ITO["blue"], OKABE_ITO["sky"])
     xlabel = _metric_label("packet_loss_percent")
 
     for idx, client in enumerate(clients):
@@ -249,13 +321,14 @@ def plot_eda_histograms_packet_loss(
         _plot_hist_panel(
             ax,
             vals,
-            title=f"{client} — Perda de Pacotes (zeros: {zero_pct:.1f}%)",
+            title=f"{client} — Perda de Pacotes (n={vals.size}, zeros: {zero_pct:.1f}%)",
             xlabel=xlabel,
-            bar_color=client_colors[idx % len(client_colors)],
+            bar_color=_CLIENT_ACCENT_COLORS[idx % len(_CLIENT_ACCENT_COLORS)],
         )
 
+    clients_label = " vs. ".join(clients)
     fig.suptitle(
-        "Distribuição Empírica da Perda de Pacotes (%): client13 vs. client10",
+        f"Distribuição Empírica da Perda de Pacotes (%): {clients_label}",
         fontsize=13,
     )
     return _save_figure(fig, out_path)
@@ -314,7 +387,7 @@ def plot_eda_boxplots_selected(
             ],
             [1.0, 1.8],
             [1.4],
-            ["Fração de Perda"],
+            ["Perda de Pacotes"],
         ),
     ]
 
@@ -359,14 +432,10 @@ def plot_eda_boxplots_overview(
     clients = sorted(df["client"].dropna().unique().tolist())
     servers = sorted(df["server"].dropna().unique().tolist())
 
-    highlight_colors = (
-        {
-            highlight_clients[0]: OKABE_ITO["blue"],
-            highlight_clients[1]: OKABE_ITO["orange"],
-        }
-        if len(highlight_clients) >= 2
-        else {}
-    )
+    highlight_colors = {
+        client: _CLIENT_ACCENT_COLORS[idx % len(_CLIENT_ACCENT_COLORS)]
+        for idx, client in enumerate(highlight_clients)
+    }
 
     fig, axes = plt.subplots(2, 2, figsize=(13.8, 8.6), constrained_layout=True)
 
@@ -424,31 +493,41 @@ def plot_eda_boxplots_overview(
             tick.set_horizontalalignment("right")
         ax.grid(axis="x", visible=False)
 
-    client_handles = [
-        Patch(
-            facecolor=OKABE_ITO["blue"],
-            alpha=0.88,
-            edgecolor="#222222",
-            label="client13 (selecionado)",
-        ),
-        Patch(
-            facecolor=OKABE_ITO["orange"],
-            alpha=0.88,
-            edgecolor="#222222",
-            label="client10 (selecionado)",
-        ),
-        Patch(
-            facecolor=OKABE_ITO["neutral"],
-            alpha=0.7,
-            edgecolor="#222222",
-            label="Demais clientes",
-        ),
-    ]
-    axes[0, 0].set_ylim(-25, 1140)
+    if highlight_colors:
+        client_handles = [
+            Patch(
+                facecolor=color,
+                alpha=0.88,
+                edgecolor="#222222",
+                label=f"{client} (selecionado)",
+            )
+            for client, color in highlight_colors.items()
+        ]
+        client_handles.append(
+            Patch(
+                facecolor=OKABE_ITO["neutral"],
+                alpha=0.7,
+                edgecolor="#222222",
+                label="Demais clientes",
+            )
+        )
+    else:
+        client_handles = [
+            Patch(
+                facecolor=OKABE_ITO["neutral"],
+                alpha=0.7,
+                edgecolor="#222222",
+                label="Todos os clientes",
+            )
+        ]
+
+    y_min_c, y_max_c = axes[0, 0].get_ylim()
+    y_span_c = max(y_max_c - y_min_c, 1.0)
+    axes[0, 0].set_ylim(y_min_c - 0.03 * y_span_c, y_max_c + 0.24 * y_span_c)
     axes[0, 0].legend(
         handles=client_handles,
         loc="upper center",
-        ncol=3,
+        ncol=len(client_handles),
         frameon=True,
         framealpha=0.94,
     )
@@ -457,11 +536,13 @@ def plot_eda_boxplots_overview(
         Patch(facecolor=color, alpha=0.75, edgecolor="#222222", label=cluster)
         for cluster, (color, _) in _CLUSTER_STYLE.items()
     ]
-    axes[0, 1].set_ylim(-25, 1140)
+    y_min_s, y_max_s = axes[0, 1].get_ylim()
+    y_span_s = max(y_max_s - y_min_s, 1.0)
+    axes[0, 1].set_ylim(y_min_s - 0.03 * y_span_s, y_max_s + 0.24 * y_span_s)
     axes[0, 1].legend(
         handles=server_handles,
         loc="upper center",
-        ncol=3,
+        ncol=len(server_handles),
         frameon=True,
         framealpha=0.94,
     )
@@ -480,6 +561,8 @@ def plot_eda_scatter_throughput_vs_rtt(
     / "eda_scatter_throughput_vs_rtt_client13_vs_client10.png",
 ) -> Path:
     """Plot download throughput (Mbps) vs download RTT (ms) colored by server cluster."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
     apply_publication_style()
     fig, axes = plt.subplots(
         1, len(clients), figsize=(12.2, 5.0), constrained_layout=True
@@ -508,7 +591,8 @@ def plot_eda_scatter_throughput_vs_rtt(
             raise ValueError(f"No valid (RTT, throughput) pairs for client='{client}'.")
 
         sub["cluster"] = sub["server"].map(SERVER_CLUSTERS).fillna("Misto (server07)")
-        for cluster_name, (color, marker) in _CLUSTER_STYLE.items():
+        for draw_idx, cluster_name in enumerate(_CLUSTER_DRAW_ORDER):
+            color, marker = _CLUSTER_STYLE[cluster_name]
             part = sub[sub["cluster"] == cluster_name]
             if not part.empty:
                 ax.scatter(
@@ -520,7 +604,7 @@ def plot_eda_scatter_throughput_vs_rtt(
                     alpha=0.65,
                     edgecolors="white",
                     linewidths=0.35,
-                    label=cluster_name,
+                    zorder=2 + draw_idx,
                 )
 
         rho, _ = stats.spearmanr(sub["rtt_ms"], sub["dl_mbps"])
@@ -543,17 +627,30 @@ def plot_eda_scatter_throughput_vs_rtt(
         ax.set_xlabel(_metric_label("rtt_download_sec"))
         ax.set_ylabel(_metric_label("download_throughput_bps"))
 
-    handles, labels = axes_1d[0].get_legend_handles_labels()
+    cluster_handles = [
+        Line2D(
+            [0],
+            [0],
+            marker=marker,
+            color="w",
+            markerfacecolor=color,
+            markeredgecolor="white",
+            markersize=7.5,
+            label=cluster_name,
+        )
+        for cluster_name, (color, marker) in _CLUSTER_STYLE.items()
+    ]
     fig.legend(
-        handles,
-        labels,
+        handles=cluster_handles,
         loc="outside lower center",
-        ncol=3,
+        ncol=len(cluster_handles),
         frameon=True,
         framealpha=0.94,
     )
+    clients_label = " vs. ".join(clients)
     fig.suptitle(
-        "Relação Throughput vs. RTT de Download por Cluster de Servidor", fontsize=13
+        f"Relação Throughput vs. RTT de Download por Cluster de Servidor: {clients_label}",
+        fontsize=13,
     )
     return _save_figure(fig, out_path)
 
