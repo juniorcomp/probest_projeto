@@ -78,14 +78,18 @@ def _clean_finite_1d(values: pd.Series | np.ndarray, context: str) -> np.ndarray
     return arr[~np.isnan(arr)]
 
 
+def _validate_n_t(n_t: int) -> int:
+    if isinstance(n_t, bool) or not isinstance(n_t, (int, np.integer)) or int(n_t) < 1:
+        raise ValueError(f"n_t must be a positive integer, got {n_t!r}.")
+    return int(n_t)
+
+
 def loss_percent_to_counts(
     values: pd.Series | np.ndarray,
     n_t: int = BINOMIAL_N_T,
 ) -> np.ndarray:
     """Convert packet loss percentage [0, 100] to integer failure counts in [0, n_t]."""
-    if int(n_t) < 1 or float(n_t) != int(n_t):
-        raise ValueError(f"n_t must be a positive integer, got {n_t}.")
-    n_trials = int(n_t)
+    n_trials = _validate_n_t(n_t)
     arr = _clean_finite_1d(values, "packet_loss_percent")
     if arr.size == 0:
         raise ValueError("No finite observations in packet_loss_percent.")
@@ -157,9 +161,7 @@ def fit_binomial_mle(
     n_t: int = BINOMIAL_N_T,
 ) -> BinomialMLEResult:
     """Fit Binomial(n_t, p) by MLE from packet loss fractions in [0, 1]."""
-    if int(n_t) < 1 or float(n_t) != int(n_t):
-        raise ValueError(f"n_t must be a positive integer, got {n_t}.")
-    n_trials = int(n_t)
+    n_trials = _validate_n_t(n_t)
     arr = _clean_finite_1d(loss_frac, "loss_frac")
     n_obs = int(arr.size)
     if n_obs < 1:
@@ -167,7 +169,7 @@ def fit_binomial_mle(
     if not np.all((arr >= 0.0) & (arr <= 1.0)):
         raise ValueError("loss_frac must be within [0, 1].")
 
-    x_t = np.rint(arr * n_trials).astype(int)
+    x_t = np.clip(np.rint(arr * n_trials).astype(int), 0, n_trials)
     x_tot = int(np.sum(x_t))
     n_tot = int(n_obs * n_trials)
     p_hat = float(x_tot / n_tot)
@@ -200,6 +202,7 @@ def fit_mle_table(
         raise ValueError("Missing required 'client' column in DataFrame.")
     if not clients:
         raise ValueError("clients sequence cannot be empty.")
+    _validate_n_t(n_t)
 
     rows: list[dict[str, float | int | str]] = []
     for client in clients:
@@ -210,6 +213,10 @@ def fit_mle_table(
         for metric in METRIC_COLUMNS:
             model = MLE_MODEL_SPECS[metric]
             if model == "gamma":
+                if metric not in df.columns:
+                    raise ValueError(
+                        f"Missing required column '{metric}' in DataFrame."
+                    )
                 factor = (
                     float(DISPLAY_UNIT_SPECS[metric]["factor"])
                     if display_units
@@ -221,7 +228,7 @@ def fit_mle_table(
                     else SI_UNITS[metric]
                 )
                 vals = (
-                    pd.to_numeric(client_df[metric], errors="coerce")
+                    pd.to_numeric(client_df[metric], errors="raise")
                     .dropna()
                     .to_numpy(dtype=float)
                     * factor
@@ -249,6 +256,10 @@ def fit_mle_table(
                     }
                 )
             elif model == "normal":
+                if metric not in df.columns:
+                    raise ValueError(
+                        f"Missing required column '{metric}' in DataFrame."
+                    )
                 factor = (
                     float(DISPLAY_UNIT_SPECS[metric]["factor"])
                     if display_units
@@ -260,7 +271,7 @@ def fit_mle_table(
                     else SI_UNITS[metric]
                 )
                 vals = (
-                    pd.to_numeric(client_df[metric], errors="coerce")
+                    pd.to_numeric(client_df[metric], errors="raise")
                     .dropna()
                     .to_numpy(dtype=float)
                     * factor
@@ -290,16 +301,20 @@ def fit_mle_table(
             else:
                 if "packet_loss_frac" in client_df.columns:
                     loss_frac = (
-                        pd.to_numeric(client_df["packet_loss_frac"], errors="coerce")
+                        pd.to_numeric(client_df["packet_loss_frac"], errors="raise")
                         .dropna()
                         .to_numpy(dtype=float)
                     )
-                else:
+                elif metric in client_df.columns:
                     loss_frac = (
-                        pd.to_numeric(client_df[metric], errors="coerce")
+                        pd.to_numeric(client_df[metric], errors="raise")
                         .dropna()
                         .to_numpy(dtype=float)
                         / 100.0
+                    )
+                else:
+                    raise ValueError(
+                        f"Missing required column '{metric}' (or 'packet_loss_frac') in DataFrame."
                     )
                 res_b = fit_binomial_mle(loss_frac, n_t=n_t)
                 rows.append(

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.special import digamma
 
 from src.data import PROCESSED_CSV_PATH, SELECTED_CLIENTS
 from src.mle import (
@@ -11,6 +14,7 @@ from src.mle import (
     fit_mle_table,
     fit_normal_mle,
     loss_percent_to_counts,
+    run_mle_tables,
 )
 
 
@@ -145,3 +149,80 @@ def test_fit_mle_table_real_dataset_invariants_and_immutability() -> None:
     bin_rows = merged[merged["model_si"] == "Binomial(n_t, p)"]
     assert (bin_rows["n_t_disp"] == 1000).all()
     assert np.allclose(bin_rows["param1_value_disp"], bin_rows["param1_value_si"])
+
+
+def test_gamma_mle_satisfies_score_equation_synthetic_and_real() -> None:
+    rng = np.random.default_rng(42)
+    sample = rng.gamma(shape=3.2, scale=50.0, size=500)
+    res = fit_gamma_mle(sample, unit="Mbps")
+    lhs = float(np.log(res.k) - digamma(res.k))
+    rhs = float(np.log(np.mean(sample)) - np.mean(np.log(sample)))
+    assert lhs == pytest.approx(rhs, abs=1e-7)
+
+    df = pd.read_csv(PROCESSED_CSV_PATH)
+    c13_dl = (
+        df.loc[df["client"] == "client13", "download_throughput_bps"]
+        .dropna()
+        .to_numpy(dtype=float)
+        * 1e-6
+    )
+    res_real = fit_gamma_mle(c13_dl, unit="Mbps")
+    lhs_real = float(np.log(res_real.k) - digamma(res_real.k))
+    rhs_real = float(np.log(np.mean(c13_dl)) - np.mean(np.log(c13_dl)))
+    assert lhs_real == pytest.approx(rhs_real, abs=1e-7)
+
+
+def test_mle_inf_and_invalid_n_t_rejected() -> None:
+    with pytest.raises(ValueError, match="non-finite"):
+        fit_gamma_mle(np.array([1.0, 2.0, np.inf]))
+    with pytest.raises(ValueError, match="non-finite"):
+        fit_normal_mle(np.array([1.0, 2.0, -np.inf]))
+    with pytest.raises(ValueError, match="non-finite"):
+        fit_binomial_mle(np.array([0.1, np.inf]))
+    with pytest.raises(ValueError, match="non-finite"):
+        loss_percent_to_counts(np.array([1.0, -np.inf]))
+
+    for bad_nt in (True, False, 10.5, 10.0, np.nan):
+        with pytest.raises(ValueError, match="positive integer"):
+            fit_binomial_mle(np.array([0.1]), n_t=bad_nt)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="positive integer"):
+            loss_percent_to_counts(np.array([10.0]), n_t=bad_nt)  # type: ignore[arg-type]
+
+
+def test_fit_mle_table_validation_fallback_and_run_mle_tables(tmp_path: Path) -> None:
+    df = pd.read_csv(PROCESSED_CSV_PATH)
+
+    with pytest.raises(ValueError, match="Missing required 'client'"):
+        fit_mle_table(df.drop(columns=["client"]))
+    with pytest.raises(ValueError, match="cannot be empty"):
+        fit_mle_table(df, clients=())
+    with pytest.raises(ValueError, match="not found"):
+        fit_mle_table(df, clients=("client99",))
+    with pytest.raises(ValueError, match="Missing required column"):
+        fit_mle_table(df.drop(columns=["rtt_download_sec"]))
+    with pytest.raises(ValueError, match="Missing required column"):
+        fit_mle_table(df.drop(columns=["packet_loss_frac", "packet_loss_percent"]))
+
+    bad_str = df.head(20).copy()
+    bad_str["rtt_upload_sec"] = bad_str["rtt_upload_sec"].astype(object)
+    bad_str.iloc[0, bad_str.columns.get_loc("rtt_upload_sec")] = "corrupted"
+    with pytest.raises(ValueError):
+        fit_mle_table(bad_str, clients=(str(bad_str.iloc[0]["client"]),))
+
+    # Fallback when packet_loss_frac column is absent uses packet_loss_percent / 100.
+    with_frac = fit_mle_table(df, clients=("client13",))
+    without_frac = fit_mle_table(
+        df.drop(columns=["packet_loss_frac"]), clients=("client13",)
+    )
+    pd.testing.assert_frame_equal(with_frac, without_frac)
+
+    exported = run_mle_tables(
+        clean_path=PROCESSED_CSV_PATH,
+        tables_dir=tmp_path,
+        clients=SELECTED_CLIENTS,
+    )
+    assert set(exported.keys()) == {"mle_estimates_si", "mle_estimates_display"}
+    for name, table in exported.items():
+        csv_path = tmp_path / f"{name}.csv"
+        assert csv_path.exists()
+        assert len(table) == 10
