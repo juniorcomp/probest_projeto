@@ -7,7 +7,7 @@ Regras operacionais sempre ativas neste repositório para manter rigor estatíst
 - [`docs/context.md`](./docs/context.md): contexto da disciplina, regras de entrega (PDF único, prazo 20/12/2026 23:59) e perfil verificado do dataset `data/raw/ndt_tests_corrigido.csv`.
 - [`docs/project-spec.md`](./docs/project-spec.md): checklist completo das entregas da Parte 1 e Parte 2.
 - [`docs/math-reference.md`](./docs/math-reference.md): fonte única de verdade para fórmulas (Normal–Normal, Beta–Binomial, Gama–Gama e LRT) e mapeamento para Python.
-- [`docs/decisions.md`](./docs/decisions.md): decisões metodológicas em aberto/definidas (`D01`–`D06`).
+- [`docs/decisions.md`](./docs/decisions.md): decisões metodológicas em aberto/definidas (`D01`–`D08`).
 - [`docs/ai-usage-log.md`](./docs/ai-usage-log.md): histórico contínuo para a seção obrigatória de uso de IA.
 - [`docs/prompt-decisions-log.md`](./docs/prompt-decisions-log.md): histórico cronológico das decisões e alternativas discutidas durante os prompts.
 - [`README.md`](./README.md): guia de reprodução do projeto (será o ponto de entrada do link de código entregue no relatório).
@@ -32,15 +32,20 @@ Regras operacionais sempre ativas neste repositório para manter rigor estatíst
 ## 3. Versionamento e Fluxo Git / GitHub
 
 - **Proteção da `main`:** manter `main` sempre funcional (testes passando e LaTeX compilando). Desenvolver cada etapa em branch dedicada: `feat/eda`, `feat/mle`, `feat/bayes`, `feat/lrt`, `docs/report-part1`, `fix/<escopo>`.
-- **Conventional Commits e atomicidade:** fazer commits pequenos, autocontidos e no imperativo seguindo o padrão:
-  - `feat(mle): implementa ajuste Gamma e QQ-plot diagnóstico`
-  - `fix(data): trata sentinelas negativos em rtt_download_sec`
-  - `test(bayes): valida recuperação de parâmetros na preditiva Beta-Binomial`
-  - `docs(report): adiciona derivação analítica do LRT para throughput`
-  - `refactor(...)`, `chore(...)`.
+- **Conventional Commits e atomicidade estrita:** fazer commits pequenos, autocontidos e no imperativo, com **1 objetivo lógico por commit**:
+  - Nunca misturar no mesmo commit código funcional (`feat`/`fix`), reformatação/lint de arquivos não relacionados (`style`/`chore`), análise/documentação/ADRs (`docs`) e alterações de governança (`AGENTS.md`, logs).
+  - Usar `git add` seletivo por arquivo ou trecho (evitar `git add -A` cego quando houver mudanças de escopos distintos), rodar `ruff format` nos arquivos alterados antes de commitar e manter o título no imperativo com até ~72 caracteres seguindo o padrão:
+    - `feat(mle): implementa ajuste Gamma e QQ-plot diagnóstico`
+    - `fix(data): trata sentinelas negativos em rtt_download_sec`
+    - `test(bayes): valida recuperação de parâmetros na preditiva Beta-Binomial`
+    - `docs(report): adiciona derivação analítica do LRT para throughput`
+    - `refactor(...)`, `chore(...)`, `style(...)`.
 - **Higiene de repositório (`.gitignore`):** nunca versionar `.venv/`, `__pycache__/`, `.pytest_cache/`, `.ipynb_checkpoints/`, arquivos temporários de LaTeX (`*.aux`, `*.log`, `*.out`, `*.toc`, `*.fls`, `*.fdb_latexmk`, `*.synctex.gz`), `.env` ou arquivos de sistema (`.DS_Store`, `Thumbs.db`).
 - **Notebooks e binários no Git:** limpar outputs pesados/desnecessários dos notebooks antes de commitar (ou usar `nbstripout`) para manter diffs legíveis. Evitar commitar PDFs compilados a cada ajuste menor — atualizar o PDF final apenas em marcos ou releases.
-- **Pull Requests e Tags de marco:** revisar o próprio diff antes de mesclar na `main` (conferindo testes, lint e `docs/ai-usage-log.md`). Marcar entregas intermediárias com tags semânticas (`v0.1-eda`, `v0.2-mle`, `v0.3-bayes`, `v0.4-lrt`, `v1.0-entrega`).
+- **Pull Requests, Issues e Tags de marco:**
+  - Vincular issues no corpo da PR com `Closes #N` / `Fixes #N` e **não fechar issues manualmente antes do merge na `main`**; manter os checkboxes das issues atualizados.
+  - Revisar o próprio diff antes de abrir ou mesclar na `main` (conferindo `pytest`, `ruff`, inspeção visual das figuras e `docs/ai-usage-log.md`).
+  - Marcar entregas intermediárias com tags semânticas (`v0.1-eda`, `v0.2-mle`, `v0.3-bayes`, `v0.4-lrt`, `v1.0-entrega`).
 - **Prontidão para avaliação pública:** como o link do repositório é obrigatório no relatório, manter `README.md` atualizado com estrutura de pastas, comandos de instalação, execução do pipeline, testes e compilação do PDF.
 
 ## 4. Guardrails Estatísticos e de Dados
