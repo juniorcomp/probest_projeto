@@ -4,7 +4,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.eda import compute_series_stats, summarize_by_group
+from src.eda import (
+    compute_series_stats,
+    summarize_by_group,
+    summarize_client_server,
+    summarize_spearman_dl_rtt,
+    summarize_temporal_split,
+)
 
 
 def test_compute_series_stats_exact_values_and_ddof1() -> None:
@@ -73,3 +79,46 @@ def test_summarize_by_group_unit_scaling_invariants() -> None:
     assert (loss_rows["unit_disp"] == "%").all()
     assert np.allclose(loss_rows["mean_disp"], loss_rows["mean_si"])
     assert np.allclose(loss_rows["var_disp"], loss_rows["var_si"])
+
+
+def test_summarize_client_server_and_temporal_split_and_spearman() -> None:
+    rows: list[dict[str, object]] = []
+    for idx in range(10):
+        rows.append(
+            {
+                "timestamp": f"2025-08-{idx + 1:02d}T12:00:00Z",
+                "client": "client13",
+                "server": "server01" if idx < 5 else "server04",
+                "download_throughput_bps": (500.0 - 10.0 * idx) * 1e6,
+                "upload_throughput_bps": (200.0 + 5.0 * idx) * 1e6,
+                "rtt_download_sec": (10.0 + idx) * 1e-3,
+                "rtt_upload_sec": (12.0 + idx) * 1e-3,
+                "packet_loss_percent": 5.0 if idx < 7 else 10.0,
+            }
+        )
+    df = pd.DataFrame(rows)
+    df.loc[0, "rtt_download_sec"] = np.nan
+
+    cs_df = summarize_client_server(df)
+    assert len(cs_df) == 2
+    assert list(cs_df["server"]) == ["server01", "server04"]
+    assert cs_df["n_rows"].sum() == 10
+
+    split_df = summarize_temporal_split(df, clients=("client13",), train_frac=0.7)
+    assert len(split_df) == 5
+    dl_row = split_df[split_df["metric"] == "download_throughput_bps"].iloc[0]
+    assert dl_row["unit"] == "Mbps"
+    assert dl_row["n_train"] == 7
+    assert dl_row["n_test"] == 3
+    assert dl_row["train_mean"] == pytest.approx(470.0)
+    assert dl_row["test_mean"] == pytest.approx(420.0)
+    assert dl_row["mean_delta_pct"] == pytest.approx(100.0 * (420.0 - 470.0) / 470.0)
+
+    rtt_dl_row = split_df[split_df["metric"] == "rtt_download_sec"].iloc[0]
+    assert rtt_dl_row["n_train"] == 6
+    assert rtt_dl_row["n_test"] == 3
+
+    sp_df = summarize_spearman_dl_rtt(df, clients=("client13",))
+    assert len(sp_df) == 1
+    assert sp_df.iloc[0]["n"] == 9
+    assert sp_df.iloc[0]["spearman_rho"] == pytest.approx(-1.0)
