@@ -48,24 +48,24 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 ## Parte 2 — Teste de Hipótese (LRT)
 
 ### 6 Requisitos Gerais
-- [x] Selecionar **dois clientes** ou **dois servidores** com comportamentos distintos/interessantes (justificando com referência à EDA). *(Selecionados **`client13` e `client10`** — ver [`docs/decisions.md`](./decisions.md) `D02` e [`docs/eda-analysis.md`](./eda-analysis.md).)*
-- [ ] Realizar **dois testes de Razão de Verossimilhança (LRT)**: um para **throughput** e um para **RTT**.
+- [x] Selecionar **dois clientes** ou **dois servidores** com comportamentos distintos/interessantes (justificando com referência à EDA). *(Selecionados **`client13` e `client10`** — ver [`docs/decisions.md`](./decisions.md) `D02`, `D10` e [`docs/eda-analysis.md`](./eda-analysis.md).)*
+- [x] Realizar **dois testes de Razão de Verossimilhança (LRT)**: um para **throughput** e um para **RTT**. *(Implementados em [`src/lrt.py`](../src/lrt.py) para download principal e upload complementar.)*
 
 ### 6.1 LRT Modelo Gama–Gama para Throughput
-- [ ] Modelo $Y_{gi} \mid \beta_g \sim \text{Gamma}(k, \beta_g)$, com $k = \hat{k}_{\text{MLE}}$ conhecido, testando $H_0: \beta_A = \beta_B = \beta$ vs $H_1: \beta_A \neq \beta_B$.
-- [ ] Item 1: Calcular a verossimilhança sob $H_0$ ($L_0(\hat{\beta})$).
-- [ ] Item 2: Calcular a verossimilhança sob $H_1$ ($L_1(\hat{\beta}_A, \hat{\beta}_B)$).
-- [ ] Item 3: Mostrar algebricamente que:
+- [x] Modelo $Y_{gi} \mid \beta_g \sim \text{Gamma}(k, \beta_g)$, com $k = \hat{k}_{\text{MLE}}$ conhecido, testando $H_0: \beta_A = \beta_B = \beta$ vs $H_1: \beta_A \neq \beta_B$.
+- [x] Item 1: Calcular a verossimilhança sob $H_0$ ($L_0(\hat{\beta})$). *(Derivado em [`docs/lrt-analysis.md`](./lrt-analysis.md) e computado em `src/lrt.py`.)*
+- [x] Item 2: Calcular a verossimilhança sob $H_1$ ($L_1(\hat{\beta}_A, \hat{\beta}_B)$).
+- [x] Item 3: Mostrar algebricamente que:
   $$-2\log \Lambda = 2k \left[ n_A \log\left(\frac{\bar{Y}}{\bar{Y}_A}\right) + n_B \log\left(\frac{\bar{Y}}{\bar{Y}_B}\right) \right]$$
-- [ ] Item 4: Para nível de significância $\alpha$ (ex.: $0{,}05$), calcular $\bar{Y}_A, \bar{Y}_B, \bar{Y}, k, W_{\text{obs}}$, obter o quantil crítico $\chi^2_{1, 1-\alpha}$ e concluir pela rejeição ou não de $H_0$.
+- [x] Item 4: Para nível de significância $\alpha$ (ex.: $0{,}05$), calcular $\bar{Y}_A, \bar{Y}_B, \bar{Y}, k, W_{\text{obs}}$, obter o quantil crítico $\chi^2_{1, 1-\alpha}$ e concluir pela rejeição ou não de $H_0$. *(Resultados em `reports/tables/lrt_results_*.csv` e gráficos `reports/figures/lrt_*.png`.)*
 
 ### 6.2 LRT Modelo Normal–Normal para RTT
-- [ ] Modelo $Y_{gi} \mid \mu_g \sim \mathcal{N}(\mu_g, \sigma^2)$, com $\sigma^2$ conhecida estimada por MLE, testando $H_0: \mu_A = \mu_B = \mu$ vs $H_1: \mu_A \neq \mu_B$.
-- [ ] Item 1: Calcular a verossimilhança sob $H_0$ ($L_0(\hat{\mu})$).
-- [ ] Item 2: Calcular a verossimilhança sob $H_1$ ($L_1(\hat{\mu}_A, \hat{\mu}_B)$).
-- [ ] Item 3: Mostrar algebricamente que:
+- [x] Modelo $Y_{gi} \mid \mu_g \sim \mathcal{N}(\mu_g, \sigma^2)$, com $\sigma^2$ conhecida estimada por MLE, testando $H_0: \mu_A = \mu_B = \mu$ vs $H_1: \mu_A \neq \mu_B$.
+- [x] Item 1: Calcular a verossimilhança sob $H_0$ ($L_0(\hat{\mu})$). *(Derivado em [`docs/lrt-analysis.md`](./lrt-analysis.md) e computado em `src/lrt.py`.)*
+- [x] Item 2: Calcular a verossimilhança sob $H_1$ ($L_1(\hat{\mu}_A, \hat{\mu}_B)$).
+- [x] Item 3: Mostrar algebricamente que:
   $$W = -2\log \Lambda = \frac{1}{\sigma^2} \frac{n_A n_B}{n_A + n_B} (\bar{Y}_A - \bar{Y}_B)^2$$
-- [ ] Item 4: Para nível de significância $\alpha$ (ex.: $0{,}05$), calcular $\bar{Y}_A, \bar{Y}_B, n_A, n_B, \sigma^2, W_{\text{obs}}$, obter $\chi^2_{1, 1-\alpha}$ e concluir pela rejeição ou não de $H_0$.
+- [x] Item 4: Para nível de significância $\alpha$ (ex.: $0{,}05$), calcular $\bar{Y}_A, \bar{Y}_B, n_A, n_B, \sigma^2, W_{\text{obs}}$, obter $\chi^2_{1, 1-\alpha}$ e concluir pela rejeição ou não de $H_0$.
 
 ### 6.3 Estrutura Obrigatória do Relatório (Parte 2)
 - [ ] 1. **Teste de Hipótese:** respostas completas aos itens 6.1 e 6.2.

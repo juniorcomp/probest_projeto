@@ -29,6 +29,13 @@ from src.data import (
     SELECTED_CLIENTS,
     temporal_train_test_split,
 )
+from src.lrt import (
+    DEFAULT_ALPHA,
+    LRT_TEST_SPECS,
+    fit_lrt_table,
+    lrt_gamma_throughput,
+    lrt_normal_rtt,
+)
 from src.mle import (
     BINOMIAL_N_T,
     MLE_MODEL_SPECS,
@@ -1729,9 +1736,271 @@ def generate_bayes_figures(
     }
 
 
+def plot_lrt_group_comparison(
+    df: pd.DataFrame,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    alpha: float = DEFAULT_ALPHA,
+    out_path: Path | str = FIGURES_DIR
+    / "lrt_group_comparison_client13_vs_client10.png",
+) -> Path:
+    """Plot 2x2 H0 (pooled) vs H1 (per-client) LRT fits for throughput and RTT."""
+    if len(clients) != 2:
+        raise ValueError(
+            f"Expected exactly 2 clients for LRT plot, got {len(clients)}."
+        )
+    apply_publication_style()
+    client_a, client_b = clients[0], clients[1]
+    fig, axes = plt.subplots(2, 2, figsize=(12.2, 8.2), constrained_layout=True)
+
+    panel_titles = {
+        "download_throughput_bps": "Throughput Download (Principal)",
+        "rtt_download_sec": "RTT Download (Principal)",
+        "upload_throughput_bps": "Throughput Upload (Complementar)",
+        "rtt_upload_sec": "RTT Upload (Complementar)",
+    }
+
+    for idx, (metric, model_kind, _role) in enumerate(LRT_TEST_SPECS):
+        ax = axes[idx // 2, idx % 2]
+        vals_a = _extract_client_series(df, client_a, metric, display_units=True)
+        vals_b = _extract_client_series(df, client_b, metric, display_units=True)
+        unit = str(DISPLAY_UNIT_SPECS[metric]["unit"])
+        vals_pool = np.concatenate([vals_a, vals_b])
+
+        if model_kind == "gamma":
+            res = lrt_gamma_throughput(vals_a, vals_b, alpha=alpha, unit=unit)
+            x_min = max(float(np.min(vals_pool)) * 0.90, 1e-6)
+            x_max = float(np.max(vals_pool)) * 1.04
+            x_grid = np.linspace(x_min, x_max, 350)
+            pdf_a = stats.gamma.pdf(
+                x_grid, a=res.k_used, loc=0.0, scale=1.0 / res.beta_hat_a
+            )
+            pdf_b = stats.gamma.pdf(
+                x_grid, a=res.k_used, loc=0.0, scale=1.0 / res.beta_hat_b
+            )
+            pdf_h0 = stats.gamma.pdf(
+                x_grid, a=res.k_used, loc=0.0, scale=1.0 / res.beta_hat_h0
+            )
+        else:
+            res_n = lrt_normal_rtt(vals_a, vals_b, alpha=alpha, unit=unit)
+            sigma = math.sqrt(res_n.sigma2_used)
+            x_min = min(0.0, float(np.min(vals_pool)))
+            x_max = float(np.max(vals_pool)) * 1.05
+            x_grid = np.linspace(x_min, x_max, 350)
+            pdf_a = stats.norm.pdf(x_grid, loc=res_n.mean_a, scale=sigma)
+            pdf_b = stats.norm.pdf(x_grid, loc=res_n.mean_b, scale=sigma)
+            pdf_h0 = stats.norm.pdf(x_grid, loc=res_n.mean_pooled, scale=sigma)
+            res = res_n
+
+        edges = np.linspace(float(np.min(vals_pool)), float(np.max(vals_pool)), 29)
+        ax.hist(
+            vals_a,
+            bins=edges,
+            density=True,
+            color=OKABE_ITO["blue"],
+            alpha=0.35,
+            edgecolor="white",
+            linewidth=0.4,
+            label=f"{client_a} (H₁)",
+        )
+        ax.hist(
+            vals_b,
+            bins=edges,
+            density=True,
+            color=OKABE_ITO["orange"],
+            alpha=0.35,
+            edgecolor="white",
+            linewidth=0.4,
+            label=f"{client_b} (H₁)",
+        )
+        ax.plot(x_grid, pdf_a, color=OKABE_ITO["blue"], linewidth=1.9)
+        ax.plot(x_grid, pdf_b, color=OKABE_ITO["orange"], linewidth=1.9)
+        ax.plot(
+            x_grid,
+            pdf_h0,
+            color=OKABE_ITO["dark"],
+            linestyle="--",
+            linewidth=1.8,
+            label="Modelo H₀ (combinado)",
+        )
+
+        _, y_top = ax.get_ylim()
+        ax.set_ylim(0.0, y_top * 1.28)
+        ax.set_title(panel_titles[metric])
+        ax.set_xlabel(_metric_label(metric))
+        ax.set_ylabel("Densidade")
+        ax.legend(
+            loc="upper center", ncol=3, frameon=True, framealpha=0.94, fontsize=8.3
+        )
+
+        p_str = f"{res.p_value:.2e}" if res.p_value < 1e-4 else f"{res.p_value:.4f}"
+        verdict = "Rejeita H₀" if res.reject_h0 else "Não rejeita H₀"
+        box_text = (
+            f"W_obs = {res.w_obs:.2f}\n"
+            f"χ²(1, {1 - alpha:.2f}) = {res.chi2_crit:.2f}\n"
+            f"p = {p_str} ({verdict})"
+        )
+        box_x = 0.50 if model_kind == "gamma" else 0.97
+        box_ha = "center" if model_kind == "gamma" else "right"
+        ax.text(
+            box_x,
+            0.73,
+            box_text,
+            transform=ax.transAxes,
+            ha=box_ha,
+            va="top",
+            fontsize=8.5,
+            bbox={
+                "boxstyle": "round,pad=0.30",
+                "facecolor": "white",
+                "alpha": 0.92,
+                "edgecolor": "#CCCCCC",
+            },
+        )
+
+    fig.suptitle(
+        f"Comparação LRT Sob H₀ vs. H₁ — {client_a} vs. {client_b} (α = {alpha:.2f})",
+        fontsize=13,
+    )
+    return _save_figure(fig, out_path)
+
+
+def plot_lrt_chi2_summary(
+    df: pd.DataFrame,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    alpha: float = DEFAULT_ALPHA,
+    out_path: Path | str = FIGURES_DIR / "lrt_chi2_summary_client13_vs_client10.png",
+) -> Path:
+    """Plot chi2_1 critical region alongside observed LRT statistics on log scale."""
+    lrt_df = fit_lrt_table(df, clients=clients, alpha=alpha, display_units=True)
+    apply_publication_style()
+    fig, (ax_pdf, ax_bar) = plt.subplots(
+        1, 2, figsize=(12.2, 4.8), constrained_layout=True
+    )
+
+    chi2_crit = float(lrt_df["chi2_crit"].iloc[0])
+    x_grid = np.linspace(0.05, 14.0, 400)
+    y_pdf = stats.chi2.pdf(x_grid, df=1)
+    ax_pdf.plot(
+        x_grid, y_pdf, color=OKABE_ITO["blue"], linewidth=2.1, label="Densidade χ²₁"
+    )
+    crit_mask = x_grid >= chi2_crit
+    ax_pdf.fill_between(
+        x_grid[crit_mask],
+        0.0,
+        y_pdf[crit_mask],
+        color=OKABE_ITO["orange"],
+        alpha=0.35,
+        label=f"Região crítica (α = {alpha:.2f})",
+    )
+    ax_pdf.axvline(
+        chi2_crit,
+        color=OKABE_ITO["dark"],
+        linestyle="--",
+        linewidth=1.8,
+        label=f"χ²(1, {1 - alpha:.2f}) = {chi2_crit:.2f}",
+    )
+    ax_pdf.set_xlim(0.0, 14.0)
+    ax_pdf.set_ylim(0.0, float(np.max(y_pdf)) * 1.15)
+    ax_pdf.set_title("Distribuição Assintótica Sob H₀ (χ²₁)")
+    ax_pdf.set_xlabel("Estatística W = -2 log Λ")
+    ax_pdf.set_ylabel("Densidade")
+    ax_pdf.legend(loc="upper right", frameon=True, framealpha=0.94, fontsize=8.8)
+
+    short_names = {
+        "download_throughput_bps": "Throughput DL\n(Gamma)",
+        "rtt_download_sec": "RTT DL\n(Normal)",
+        "upload_throughput_bps": "Throughput UL\n(Gamma)",
+        "rtt_upload_sec": "RTT UL\n(Normal)",
+    }
+    labels = [short_names[m] for m in lrt_df["metric"]]
+    w_vals = lrt_df["w_obs"].to_numpy(dtype=float)
+    p_vals = lrt_df["p_value"].to_numpy(dtype=float)
+    bar_colors = [
+        OKABE_ITO["blue"] if m.endswith("bps") else OKABE_ITO["purple"]
+        for m in lrt_df["metric"]
+    ]
+
+    y_pos = np.arange(len(labels))
+    ax_bar.barh(
+        y_pos,
+        np.maximum(w_vals, 1e-6),
+        color=bar_colors,
+        alpha=0.85,
+        edgecolor="white",
+        height=0.55,
+    )
+    ax_bar.axvline(
+        chi2_crit,
+        color=OKABE_ITO["dark"],
+        linestyle="--",
+        linewidth=1.8,
+        label=f"Limiar crítico = {chi2_crit:.2f}",
+    )
+    ax_bar.set_xscale("log")
+    x_hi = max(float(np.max(w_vals)) * 120.0, chi2_crit * 20.0)
+    ax_bar.set_xlim(0.5, x_hi)
+    ax_bar.set_yticks(y_pos, labels)
+    ax_bar.invert_yaxis()
+    ax_bar.set_xlabel("Estatística W_obs (escala log)")
+    ax_bar.set_title("Valores Observados vs. Limiar Crítico")
+    ax_bar.legend(loc="lower right", frameon=True, framealpha=0.94, fontsize=8.8)
+
+    for idx, (w_val, p_val) in enumerate(zip(w_vals, p_vals)):
+        p_txt = f"{p_val:.1e}" if p_val < 1e-4 else f"{p_val:.4f}"
+        ax_bar.text(
+            max(w_val, 0.6) * 1.25,
+            idx,
+            f"W = {w_val:.1f} (p = {p_txt})",
+            va="center",
+            ha="left",
+            fontsize=8.6,
+            fontweight="bold",
+            color=OKABE_ITO["dark"],
+        )
+
+    clients_label = " vs. ".join(clients)
+    fig.suptitle(
+        f"Decisão Estatística dos Testes LRT (df = 1): {clients_label}", fontsize=13
+    )
+    return _save_figure(fig, out_path)
+
+
+def generate_lrt_figures(
+    df: pd.DataFrame | None = None,
+    clean_path: Path | str = PROCESSED_CSV_PATH,
+    figures_dir: Path | str = FIGURES_DIR,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    alpha: float = DEFAULT_ALPHA,
+) -> dict[str, Path]:
+    """Generate all Section 6 LRT comparison and summary figures into reports/figures/."""
+    source_df = pd.read_csv(clean_path) if df is None else df
+    out_dir = Path(figures_dir)
+    clients_slug = "_vs_".join(clients)
+    return {
+        "lrt_group_comparison": plot_lrt_group_comparison(
+            source_df,
+            clients=clients,
+            alpha=alpha,
+            out_path=out_dir / f"lrt_group_comparison_{clients_slug}.png",
+        ),
+        "lrt_chi2_summary": plot_lrt_chi2_summary(
+            source_df,
+            clients=clients,
+            alpha=alpha,
+            out_path=out_dir / f"lrt_chi2_summary_{clients_slug}.png",
+        ),
+    }
+
+
 if __name__ == "__main__":
     eda_exported = generate_eda_figures()
     mle_exported = generate_mle_figures()
     bayes_exported = generate_bayes_figures()
-    for name, fig_path in {**eda_exported, **mle_exported, **bayes_exported}.items():
+    lrt_exported = generate_lrt_figures()
+    for name, fig_path in {
+        **eda_exported,
+        **mle_exported,
+        **bayes_exported,
+        **lrt_exported,
+    }.items():
         print(f"Exported {name}: {fig_path}")
