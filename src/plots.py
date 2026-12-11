@@ -15,11 +15,19 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from scipy import stats
 
+from src.bayes import (
+    BAYES_PRIORS_DISPLAY,
+    DEFAULT_TRAIN_FRAC,
+    fit_beta_binomial_bayes,
+    fit_gamma_gamma_bayes,
+    fit_normal_normal_bayes,
+)
 from src.data import (
     DISPLAY_UNIT_SPECS,
     PROCESSED_CSV_PATH,
     PROJECT_ROOT,
     SELECTED_CLIENTS,
+    temporal_train_test_split,
 )
 from src.mle import (
     BINOMIAL_N_T,
@@ -726,6 +734,7 @@ def _add_mle_zoom_inset(
     values: np.ndarray,
     pdf_fn: Callable[[np.ndarray], np.ndarray],
     bar_color: str,
+    right_bounds: tuple[float, float, float, float] = (0.44, 0.22, 0.50, 0.48),
 ) -> None:
     v_min = float(np.min(values))
     v_max = float(np.max(values))
@@ -744,7 +753,7 @@ def _add_mle_zoom_inset(
     bounds = (
         [0.12, 0.22, 0.48, 0.48]
         if median_val > 0.5 * (v_min + v_max)
-        else [0.44, 0.22, 0.50, 0.48]
+        else list(right_bounds)
     )
     edges = np.linspace(float(p01), float(p99_core), 21)
     bin_width = float(edges[1] - edges[0])
@@ -1053,8 +1062,676 @@ def generate_mle_figures(
     return exported
 
 
+def _bayes_split_client(
+    df: pd.DataFrame,
+    client: str,
+    train_frac: float,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if "client" not in df.columns or "timestamp" not in df.columns:
+        raise ValueError("DataFrame must contain 'client' and 'timestamp' columns.")
+    sub_df = df.loc[df["client"] == client]
+    if sub_df.empty:
+        raise ValueError(f"Client '{client}' not found in DataFrame.")
+    ordered = sub_df.copy()
+    ordered["timestamp"] = pd.to_datetime(ordered["timestamp"], utc=True)
+    return temporal_train_test_split(ordered, train_frac=train_frac)
+
+
+def _plot_posterior_comparison_panel(
+    ax: plt.Axes,
+    x_grid: np.ndarray,
+    pdf_weak: np.ndarray,
+    pdf_inf: np.ndarray,
+    mle_val: float,
+    weak_mean: float,
+    inf_mean: float,
+    color_weak: str,
+    title: str,
+    xlabel: str,
+    param_symbol: str,
+    fmt: str = ".2f",
+) -> None:
+    ax.plot(
+        x_grid,
+        pdf_weak,
+        color=color_weak,
+        linewidth=2.1,
+        label=f"Posterior fraca ({param_symbol}={weak_mean:{fmt}})",
+    )
+    ax.plot(
+        x_grid,
+        pdf_inf,
+        color=OKABE_ITO["purple"],
+        linestyle="--",
+        linewidth=2.0,
+        label=f"Posterior informativa ({param_symbol}={inf_mean:{fmt}})",
+    )
+    ax.axvline(
+        mle_val,
+        color=OKABE_ITO["dark"],
+        linestyle=":",
+        linewidth=1.8,
+        ymax=0.82,
+        label=f"MLE treino ({param_symbol}̂={mle_val:{fmt}})",
+    )
+    _, y_top = ax.get_ylim()
+    ax.set_ylim(0.0, y_top * 1.30)
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Densidade a Posteriori")
+    ax.legend(loc="upper center", frameon=True, framealpha=0.94, fontsize=8.8)
+
+
+def plot_bayes_posterior_rtt_loss(
+    df: pd.DataFrame,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    train_frac: float = DEFAULT_TRAIN_FRAC,
+    n_t: int = BINOMIAL_N_T,
+    out_path: Path | str = FIGURES_DIR
+    / "bayes_posterior_rtt_loss_client13_vs_client10.png",
+) -> Path:
+    """Plot weak vs. informative posteriors for RTT mean (ms) and packet loss p."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
+    apply_publication_style()
+    fig, axes = plt.subplots(
+        3, len(clients), figsize=(11.8, 10.6), constrained_layout=True
+    )
+    axes_2d = np.atleast_2d(axes)
+
+    rtt_metrics = (
+        ("rtt_download_sec", "RTT Download — μ (ms)"),
+        ("rtt_upload_sec", "RTT Upload — μ (ms)"),
+    )
+    for col_idx, client in enumerate(clients):
+        train_df, test_df = _bayes_split_client(df, client, train_frac)
+        color = _CLIENT_ACCENT_COLORS[col_idx % len(_CLIENT_ACCENT_COLORS)]
+
+        for row_idx, (metric, label) in enumerate(rtt_metrics):
+            factor = float(DISPLAY_UNIT_SPECS[metric]["factor"])
+            tr_vals = pd.to_numeric(train_df[metric], errors="raise") * factor
+            te_vals = pd.to_numeric(test_df[metric], errors="raise") * factor
+            p_w = BAYES_PRIORS_DISPLAY["weak"]["normal"]
+            p_i = BAYES_PRIORS_DISPLAY["informative"]["normal"]
+            res_w = fit_normal_normal_bayes(
+                tr_vals,
+                te_vals,
+                p_w["mu_0"],
+                p_w["tau0_2"],
+                unit="ms",
+                prior_regime="weak",
+            )
+            res_i = fit_normal_normal_bayes(
+                tr_vals,
+                te_vals,
+                p_i["mu_0"],
+                p_i["tau0_2"],
+                unit="ms",
+                prior_regime="informative",
+            )
+            std_w = math.sqrt(res_w.tau_n2)
+            std_i = math.sqrt(res_i.tau_n2)
+            lo = min(res_w.mu_n - 4.0 * std_w, res_i.mu_n - 4.0 * std_i)
+            hi = max(res_w.mu_n + 4.0 * std_w, res_i.mu_n + 4.0 * std_i)
+            x_grid = np.linspace(lo, hi, 400)
+            _plot_posterior_comparison_panel(
+                axes_2d[row_idx, col_idx],
+                x_grid,
+                stats.norm.pdf(x_grid, loc=res_w.mu_n, scale=std_w),
+                stats.norm.pdf(x_grid, loc=res_i.mu_n, scale=std_i),
+                mle_val=res_w.mle_train_mu,
+                weak_mean=res_w.mu_n,
+                inf_mean=res_i.mu_n,
+                color_weak=color,
+                title=f"{client} — Posterior {label.split('—')[0].strip()} (n_treino={res_w.n_train})",
+                xlabel=f"Parâmetro {label}",
+                param_symbol="μ",
+                fmt=".2f",
+            )
+
+        tr_loss = pd.to_numeric(train_df["packet_loss_percent"], errors="raise") / 100.0
+        te_loss = pd.to_numeric(test_df["packet_loss_percent"], errors="raise") / 100.0
+        b_w = BAYES_PRIORS_DISPLAY["weak"]["binomial"]
+        b_i = BAYES_PRIORS_DISPLAY["informative"]["binomial"]
+        res_bw = fit_beta_binomial_bayes(
+            tr_loss, te_loss, b_w["a_0"], b_w["b_0"], n_t=n_t, prior_regime="weak"
+        )
+        res_bi = fit_beta_binomial_bayes(
+            tr_loss,
+            te_loss,
+            b_i["a_0"],
+            b_i["b_0"],
+            n_t=n_t,
+            prior_regime="informative",
+        )
+        std_bw = math.sqrt(res_bw.post_var)
+        std_bi = math.sqrt(res_bi.post_var)
+        lo_p = max(
+            0.0, min(res_bw.post_mean - 4.0 * std_bw, res_bi.post_mean - 4.0 * std_bi)
+        )
+        hi_p = min(
+            1.0, max(res_bw.post_mean + 4.0 * std_bw, res_bi.post_mean + 4.0 * std_bi)
+        )
+        x_p = np.linspace(lo_p, hi_p, 400)
+        _plot_posterior_comparison_panel(
+            axes_2d[2, col_idx],
+            x_p,
+            stats.beta.pdf(x_p, a=res_bw.a_n, b=res_bw.b_n),
+            stats.beta.pdf(x_p, a=res_bi.a_n, b=res_bi.b_n),
+            mle_val=res_bw.mle_train_p,
+            weak_mean=res_bw.post_mean,
+            inf_mean=res_bi.post_mean,
+            color_weak=color,
+            title=f"{client} — Posterior Perda p (n_tot={res_bw.n_tot:,})",
+            xlabel="Probabilidade de Perda p (fração [0, 1])",
+            param_symbol="p",
+            fmt=".4f",
+        )
+
+    clients_label = " vs. ".join(clients)
+    fig.suptitle(
+        f"Sensibilidade da Posterior (Prior Fraca vs. Informativa) — RTT e Perda: {clients_label}",
+        fontsize=13,
+    )
+    return _save_figure(fig, out_path)
+
+
+def plot_bayes_posterior_throughput(
+    df: pd.DataFrame,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    train_frac: float = DEFAULT_TRAIN_FRAC,
+    out_path: Path | str = FIGURES_DIR
+    / "bayes_posterior_throughput_client13_vs_client10.png",
+) -> Path:
+    """Plot weak vs. informative Gamma posteriors for throughput rate beta (Mbps^-1)."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
+    apply_publication_style()
+    fig, axes = plt.subplots(
+        2, len(clients), figsize=(11.8, 7.6), constrained_layout=True
+    )
+    axes_2d = np.atleast_2d(axes)
+
+    tp_metrics = (
+        ("download_throughput_bps", "Download"),
+        ("upload_throughput_bps", "Upload"),
+    )
+    g_w = BAYES_PRIORS_DISPLAY["weak"]["gamma"]
+    g_i = BAYES_PRIORS_DISPLAY["informative"]["gamma"]
+
+    for col_idx, client in enumerate(clients):
+        train_df, test_df = _bayes_split_client(df, client, train_frac)
+        color = _CLIENT_ACCENT_COLORS[col_idx % len(_CLIENT_ACCENT_COLORS)]
+
+        for row_idx, (metric, short_name) in enumerate(tp_metrics):
+            factor = float(DISPLAY_UNIT_SPECS[metric]["factor"])
+            tr_vals = pd.to_numeric(train_df[metric], errors="raise") * factor
+            te_vals = pd.to_numeric(test_df[metric], errors="raise") * factor
+            res_w = fit_gamma_gamma_bayes(
+                tr_vals,
+                te_vals,
+                g_w["a_0"],
+                g_w["b_0"],
+                unit="Mbps",
+                prior_regime="weak",
+            )
+            res_i = fit_gamma_gamma_bayes(
+                tr_vals,
+                te_vals,
+                g_i["a_0"],
+                g_i["b_0"],
+                unit="Mbps",
+                prior_regime="informative",
+            )
+            std_w = math.sqrt(res_w.post_beta_var)
+            std_i = math.sqrt(res_i.post_beta_var)
+            lo = max(
+                1e-9,
+                min(
+                    res_w.post_beta_mean - 4.0 * std_w,
+                    res_i.post_beta_mean - 4.0 * std_i,
+                ),
+            )
+            hi = max(
+                res_w.post_beta_mean + 4.0 * std_w, res_i.post_beta_mean + 4.0 * std_i
+            )
+            x_grid = np.linspace(lo, hi, 400)
+            _plot_posterior_comparison_panel(
+                axes_2d[row_idx, col_idx],
+                x_grid,
+                stats.gamma.pdf(x_grid, a=res_w.a_n, loc=0.0, scale=1.0 / res_w.b_n),
+                stats.gamma.pdf(x_grid, a=res_i.a_n, loc=0.0, scale=1.0 / res_i.b_n),
+                mle_val=res_w.mle_train_beta,
+                weak_mean=res_w.post_beta_mean,
+                inf_mean=res_i.post_beta_mean,
+                color_weak=color,
+                title=f"{client} — Posterior β ({short_name}, k={res_w.k_fixed:.2f})",
+                xlabel="Taxa β (Mbps⁻¹)",
+                param_symbol="β",
+                fmt=".4f",
+            )
+
+    clients_label = " vs. ".join(clients)
+    fig.suptitle(
+        f"Sensibilidade da Posterior Gamma para Taxa β (Mbps⁻¹): {clients_label}",
+        fontsize=13,
+    )
+    return _save_figure(fig, out_path)
+
+
+def _plot_continuous_predictive_panel(
+    ax: plt.Axes,
+    test_vals: np.ndarray,
+    x_grid: np.ndarray,
+    pred_pdf_fn: Callable[[np.ndarray], np.ndarray],
+    pred_mean: float,
+    pred_std: float,
+    test_mean: float,
+    test_std: float,
+    bar_color: str,
+    title: str,
+    xlabel: str,
+    curve_label: str,
+    unit: str,
+) -> None:
+    ax.hist(
+        test_vals,
+        bins=25,
+        density=True,
+        color=bar_color,
+        alpha=0.68,
+        edgecolor="white",
+        linewidth=0.6,
+        label="Dados de teste (30%)",
+    )
+    ax.plot(
+        x_grid,
+        pred_pdf_fn(x_grid),
+        color=OKABE_ITO["dark"],
+        linewidth=2.0,
+        label=curve_label,
+    )
+    ax.axvline(
+        pred_mean,
+        color=OKABE_ITO["dark"],
+        linestyle="--",
+        linewidth=1.5,
+        ymax=0.80,
+        label=f"E[novo|D]={pred_mean:.2f}",
+    )
+    ax.axvline(
+        test_mean,
+        color=OKABE_ITO["green"],
+        linestyle="-",
+        linewidth=1.6,
+        ymax=0.80,
+        label=f"Média teste={test_mean:.2f}",
+    )
+    _, y_top = ax.get_ylim()
+    ax.set_ylim(0.0, y_top * 1.28)
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Densidade")
+    ax.legend(loc="upper center", ncol=2, frameon=True, framealpha=0.94, fontsize=8.4)
+    _add_mle_zoom_inset(
+        ax,
+        test_vals,
+        pred_pdf_fn,
+        bar_color,
+        right_bounds=(0.44, 0.13, 0.51, 0.40),
+    )
+
+    stats_text = (
+        f"Pred: {pred_mean:.2f} ± {pred_std:.2f} {unit}\n"
+        f"Teste: {test_mean:.2f} ± {test_std:.2f} {unit}"
+    )
+    ax.text(
+        0.97,
+        0.78,
+        stats_text,
+        transform=ax.transAxes,
+        ha="right",
+        va="top",
+        fontsize=8.5,
+        bbox={
+            "boxstyle": "round,pad=0.30",
+            "facecolor": "white",
+            "alpha": 0.90,
+            "edgecolor": "#CCCCCC",
+        },
+    )
+
+
+def plot_bayes_predictive_throughput(
+    df: pd.DataFrame,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    train_frac: float = DEFAULT_TRAIN_FRAC,
+    out_path: Path | str = FIGURES_DIR
+    / "bayes_pred_throughput_client13_vs_client10.png",
+) -> Path:
+    """Plot Gamma-Gamma Beta-prime posterior predictive vs. 30% chronological test data."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
+    apply_publication_style()
+    fig, axes = plt.subplots(
+        2, len(clients), figsize=(12.0, 7.8), constrained_layout=True
+    )
+    axes_2d = np.atleast_2d(axes)
+
+    tp_metrics = (
+        ("download_throughput_bps", "Download"),
+        ("upload_throughput_bps", "Upload"),
+    )
+    g_w = BAYES_PRIORS_DISPLAY["weak"]["gamma"]
+
+    for col_idx, client in enumerate(clients):
+        train_df, test_df = _bayes_split_client(df, client, train_frac)
+        color = _CLIENT_ACCENT_COLORS[col_idx % len(_CLIENT_ACCENT_COLORS)]
+
+        for row_idx, (metric, short_name) in enumerate(tp_metrics):
+            factor = float(DISPLAY_UNIT_SPECS[metric]["factor"])
+            tr_vals = pd.to_numeric(train_df[metric], errors="raise") * factor
+            te_vals = (
+                pd.to_numeric(test_df[metric], errors="raise")
+                .dropna()
+                .to_numpy(dtype=float)
+                * factor
+            )
+            res = fit_gamma_gamma_bayes(
+                tr_vals,
+                te_vals,
+                g_w["a_0"],
+                g_w["b_0"],
+                unit="Mbps",
+                prior_regime="weak",
+            )
+            x_grid = np.linspace(
+                max(float(te_vals.min()) * 0.90, 1e-6),
+                float(te_vals.max()) * 1.05,
+                320,
+            )
+
+            def betaprime_pdf(
+                x: np.ndarray,
+                k_val: float = res.k_fixed,
+                a_val: float = res.a_n,
+                b_val: float = res.b_n,
+            ) -> np.ndarray:
+                return stats.betaprime.pdf(x, a=k_val, b=a_val, scale=b_val)
+
+            _plot_continuous_predictive_panel(
+                axes_2d[row_idx, col_idx],
+                te_vals,
+                x_grid,
+                betaprime_pdf,
+                pred_mean=res.pred_mean,
+                pred_std=math.sqrt(res.pred_var),
+                test_mean=res.test_mean,
+                test_std=math.sqrt(res.test_var),
+                bar_color=color,
+                title=f"{client} — Preditiva {short_name} (n_teste={res.n_test})",
+                xlabel=_metric_label(metric),
+                curve_label="Preditiva Beta-prime",
+                unit="Mbps",
+            )
+
+    clients_label = " vs. ".join(clients)
+    fig.suptitle(
+        f"Posterior Predictive (Gama–Gama) vs. Teste 30% — Throughput: {clients_label}",
+        fontsize=13,
+    )
+    return _save_figure(fig, out_path)
+
+
+def plot_bayes_predictive_rtt(
+    df: pd.DataFrame,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    train_frac: float = DEFAULT_TRAIN_FRAC,
+    out_path: Path | str = FIGURES_DIR / "bayes_pred_rtt_client13_vs_client10.png",
+) -> Path:
+    """Plot Normal-Normal posterior predictive vs. 30% chronological test data."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
+    apply_publication_style()
+    fig, axes = plt.subplots(
+        2, len(clients), figsize=(12.0, 7.8), constrained_layout=True
+    )
+    axes_2d = np.atleast_2d(axes)
+
+    rtt_metrics = (
+        ("rtt_download_sec", "RTT Download"),
+        ("rtt_upload_sec", "RTT Upload"),
+    )
+    n_w = BAYES_PRIORS_DISPLAY["weak"]["normal"]
+
+    for col_idx, client in enumerate(clients):
+        train_df, test_df = _bayes_split_client(df, client, train_frac)
+        color = _CLIENT_ACCENT_COLORS[col_idx % len(_CLIENT_ACCENT_COLORS)]
+
+        for row_idx, (metric, short_name) in enumerate(rtt_metrics):
+            factor = float(DISPLAY_UNIT_SPECS[metric]["factor"])
+            tr_vals = pd.to_numeric(train_df[metric], errors="raise") * factor
+            te_vals = (
+                pd.to_numeric(test_df[metric], errors="raise")
+                .dropna()
+                .to_numpy(dtype=float)
+                * factor
+            )
+            res = fit_normal_normal_bayes(
+                tr_vals,
+                te_vals,
+                n_w["mu_0"],
+                n_w["tau0_2"],
+                unit="ms",
+                prior_regime="weak",
+            )
+            pred_std = math.sqrt(res.pred_var)
+            x_grid = np.linspace(
+                min(0.0, float(te_vals.min())), float(te_vals.max()) * 1.05, 320
+            )
+
+            def norm_pred_pdf(
+                x: np.ndarray, m: float = res.pred_mean, s: float = pred_std
+            ) -> np.ndarray:
+                return stats.norm.pdf(x, loc=m, scale=s)
+
+            _plot_continuous_predictive_panel(
+                axes_2d[row_idx, col_idx],
+                te_vals,
+                x_grid,
+                norm_pred_pdf,
+                pred_mean=res.pred_mean,
+                pred_std=pred_std,
+                test_mean=res.test_mean,
+                test_std=math.sqrt(res.test_var),
+                bar_color=color,
+                title=f"{client} — Preditiva {short_name} (n_teste={res.n_test})",
+                xlabel=_metric_label(metric),
+                curve_label="Preditiva Normal",
+                unit="ms",
+            )
+
+    clients_label = " vs. ".join(clients)
+    fig.suptitle(
+        f"Posterior Predictive (Normal–Normal) vs. Teste 30% — RTT: {clients_label}",
+        fontsize=13,
+    )
+    return _save_figure(fig, out_path)
+
+
+def plot_bayes_predictive_packet_loss(
+    df: pd.DataFrame,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    train_frac: float = DEFAULT_TRAIN_FRAC,
+    n_t: int = BINOMIAL_N_T,
+    out_path: Path | str = FIGURES_DIR
+    / "bayes_pred_packet_loss_client13_vs_client10.png",
+) -> Path:
+    """Plot Beta-Binomial posterior predictive PMF vs. 30% chronological test counts."""
+    if not clients:
+        raise ValueError("clients sequence cannot be empty.")
+    apply_publication_style()
+    fig, axes = plt.subplots(
+        1, len(clients), figsize=(12.0, 4.9), constrained_layout=True
+    )
+    axes_1d = np.atleast_1d(axes)
+    b_w = BAYES_PRIORS_DISPLAY["weak"]["binomial"]
+
+    for idx, client in enumerate(clients):
+        ax = axes_1d[idx]
+        train_df, test_df = _bayes_split_client(df, client, train_frac)
+        tr_frac = pd.to_numeric(train_df["packet_loss_percent"], errors="raise") / 100.0
+        te_pct = (
+            pd.to_numeric(test_df["packet_loss_percent"], errors="raise")
+            .dropna()
+            .to_numpy(dtype=float)
+        )
+        res = fit_beta_binomial_bayes(
+            tr_frac,
+            te_pct / 100.0,
+            b_w["a_0"],
+            b_w["b_0"],
+            n_t=n_t,
+            prior_regime="weak",
+        )
+        counts = loss_percent_to_counts(te_pct, n_t=n_t)
+        color = _CLIENT_ACCENT_COLORS[idx % len(_CLIENT_ACCENT_COLORS)]
+
+        ppf_999 = stats.betabinom.ppf(0.999, n_t, res.a_n, res.b_n)
+        k_max = max(
+            int(counts.max()),
+            int(ppf_999) if np.isfinite(ppf_999) else 0,
+            1,
+        )
+        step = max(1, math.ceil((k_max + 1) / 35))
+        bin_edges = np.arange(-0.5, k_max + step + 0.5, step)
+        k_grid = np.arange(0, k_max + 1)
+        pmf = stats.betabinom.pmf(k_grid, n=n_t, a=res.a_n, b=res.b_n)
+
+        ax.hist(
+            counts,
+            bins=bin_edges,
+            density=True,
+            color=color,
+            alpha=0.68,
+            edgecolor="white",
+            linewidth=0.6,
+            label="Dados de teste (30%)",
+        )
+        ax.plot(
+            k_grid,
+            pmf,
+            color=OKABE_ITO["dark"],
+            linewidth=2.0,
+            drawstyle="steps-mid",
+            label="Preditiva Beta–Binomial",
+        )
+        ax.axvline(
+            res.pred_count_mean,
+            color=OKABE_ITO["dark"],
+            linestyle="--",
+            linewidth=1.5,
+            ymax=0.78,
+            label=f"E[X_novo|D]={res.pred_count_mean:.1f}",
+        )
+        ax.axvline(
+            res.test_count_mean,
+            color=OKABE_ITO["green"],
+            linestyle="-",
+            linewidth=1.6,
+            ymax=0.78,
+            label=f"Média teste={res.test_count_mean:.1f}",
+        )
+        _, y_top = ax.get_ylim()
+        ax.set_ylim(0.0, y_top * 1.28)
+        ax.set_title(f"{client} — Preditiva Perda (n_teste={res.n_test}, n_t={n_t})")
+        ax.set_xlabel(f"Contagem de Pacotes Perdidos X_t (n_t = {n_t})")
+        ax.set_ylabel("Probabilidade / Densidade")
+        ax.legend(
+            loc="upper center", ncol=2, frameon=True, framealpha=0.94, fontsize=8.4
+        )
+
+        pred_std = math.sqrt(res.pred_count_var)
+        test_std = math.sqrt(res.test_count_var)
+        stats_text = (
+            f"Pred: {res.pred_count_mean:.1f} ± {pred_std:.1f} ({100 * res.pred_frac_mean:.2f}%)\n"
+            f"Teste: {res.test_count_mean:.1f} ± {test_std:.1f} ({100 * res.test_frac_mean:.2f}%)"
+        )
+        ax.text(
+            0.97,
+            0.73,
+            stats_text,
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            fontsize=8.5,
+            bbox={
+                "boxstyle": "round,pad=0.30",
+                "facecolor": "white",
+                "alpha": 0.90,
+                "edgecolor": "#CCCCCC",
+            },
+        )
+
+    clients_label = " vs. ".join(clients)
+    fig.suptitle(
+        f"Posterior Predictive (Beta–Binomial, n_t={n_t}) vs. Teste 30%: {clients_label}",
+        fontsize=13,
+    )
+    return _save_figure(fig, out_path)
+
+
+def generate_bayes_figures(
+    df: pd.DataFrame | None = None,
+    clean_path: Path | str = PROCESSED_CSV_PATH,
+    figures_dir: Path | str = FIGURES_DIR,
+    clients: Sequence[str] = SELECTED_CLIENTS,
+    train_frac: float = DEFAULT_TRAIN_FRAC,
+    n_t: int = BINOMIAL_N_T,
+) -> dict[str, Path]:
+    """Generate all Section 3.3 Bayesian posterior and predictive figures into reports/figures/."""
+    source_df = pd.read_csv(clean_path) if df is None else df
+    out_dir = Path(figures_dir)
+    clients_slug = "_vs_".join(clients)
+    return {
+        "bayes_posterior_rtt_loss": plot_bayes_posterior_rtt_loss(
+            source_df,
+            clients=clients,
+            train_frac=train_frac,
+            n_t=n_t,
+            out_path=out_dir / f"bayes_posterior_rtt_loss_{clients_slug}.png",
+        ),
+        "bayes_posterior_throughput": plot_bayes_posterior_throughput(
+            source_df,
+            clients=clients,
+            train_frac=train_frac,
+            out_path=out_dir / f"bayes_posterior_throughput_{clients_slug}.png",
+        ),
+        "bayes_pred_throughput": plot_bayes_predictive_throughput(
+            source_df,
+            clients=clients,
+            train_frac=train_frac,
+            out_path=out_dir / f"bayes_pred_throughput_{clients_slug}.png",
+        ),
+        "bayes_pred_rtt": plot_bayes_predictive_rtt(
+            source_df,
+            clients=clients,
+            train_frac=train_frac,
+            out_path=out_dir / f"bayes_pred_rtt_{clients_slug}.png",
+        ),
+        "bayes_pred_packet_loss": plot_bayes_predictive_packet_loss(
+            source_df,
+            clients=clients,
+            train_frac=train_frac,
+            n_t=n_t,
+            out_path=out_dir / f"bayes_pred_packet_loss_{clients_slug}.png",
+        ),
+    }
+
+
 if __name__ == "__main__":
     eda_exported = generate_eda_figures()
     mle_exported = generate_mle_figures()
-    for name, fig_path in {**eda_exported, **mle_exported}.items():
+    bayes_exported = generate_bayes_figures()
+    for name, fig_path in {**eda_exported, **mle_exported, **bayes_exported}.items():
         print(f"Exported {name}: {fig_path}")
