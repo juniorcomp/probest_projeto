@@ -26,14 +26,14 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
   - [x] **QQ-plot** dos dados reais versus quantis teóricos do modelo ajustado. *(Painel pareado em cada figura `reports/figures/mle_diag_*.png` e análise em [`docs/mle-analysis.md`](./mle-analysis.md).)*
 
 ### 3.3 Inferência Bayesiana (Priors Conjugadas)
-- [ ] Especificar uma **prior conjugada** para cada modelo e justificar brevemente os hiperparâmetros iniciais (não informativa, fracamente informativa, etc.).
-- [ ] Especificar a **likelihood** (usando $\hat{\sigma}^2_{\text{MLE}}$ no Normal–Normal e $\hat{k}_{\text{MLE}}$ no Gama–Gama; explicitar o $n_t$ fixo escolhido no Beta–Binomial, ex.: $n_t = 1000$).
-- [ ] Calcular os parâmetros da **posterior**.
-- [ ] Cálculo Preditivo e Comparação:
-  - [ ] Dividir o dataset em **treino (70%)** (para calcular a posterior) e **teste (30%)** (dados reais a prever).
-  - [ ] Definir a equação da **posterior predictive** e calcular o valor esperado e a variância preditivos.
-  - [ ] Comparar o valor esperado e a variância da posterior predictive com a média e a variância reais observadas nos dados de teste.
-- [ ] Comparação **MLE vs Bayes**: comparar estimativas pontuais bayesianas ($\mathbb{E}[\theta \mid \text{dados}]$) com $\hat{\theta}_{\text{MLE}}$ e discutir diferenças e o efeito da prior.
+- [x] Especificar uma **prior conjugada** para cada modelo e justificar brevemente os hiperparâmetros iniciais (não informativa, fracamente informativa, etc.). *(Fechado em [`docs/decisions.md`](./decisions.md) `D05` e implementado em [`src/bayes.py`](../src/bayes.py).)*
+- [x] Especificar a **likelihood** (usando $\hat{\sigma}^2_{\text{MLE}}$ no Normal–Normal e $\hat{k}_{\text{MLE}}$ no Gama–Gama; explicitar o $n_t$ fixo escolhido no Beta–Binomial, ex.: $n_t = 1000$). *(Calculado estritamente no treino 70% sem *data leakage*, `D09`.)*
+- [x] Calcular os parâmetros da **posterior**. *(Exportados em `reports/tables/bayes_posterior_*.csv` e plotados em `reports/figures/bayes_posterior_*.png`.)*
+- [x] Cálculo Preditivo e Comparação:
+  - [x] Dividir o dataset em **treino (70%)** (para calcular a posterior) e **teste (30%)** (dados reais a prever).
+  - [x] Definir a equação da **posterior predictive** e calcular o valor esperado e a variância preditivos. *(Documentado em [`docs/math-reference.md`](./math-reference.md) e [`docs/bayes-analysis.md`](./bayes-analysis.md).)*
+  - [x] Comparar o valor esperado e a variância da posterior predictive com a média e a variância reais observadas nos dados de teste. *(Tabelas `bayes_*.csv`, figuras `bayes_pred_*.png` e [`docs/bayes-analysis.md`](./bayes-analysis.md).)*
+- [x] Comparação **MLE vs Bayes**: comparar estimativas pontuais bayesianas ($\mathbb{E}[\theta \mid \text{dados}]$) com $\hat{\theta}_{\text{MLE}}$ e discutir diferenças e o efeito da prior. *(Análise de sensibilidade *weak* vs. *informative* em `reports/tables/bayes_sensitivity_summary.csv` e [`docs/bayes-analysis.md`](./bayes-analysis.md).)*
 
 ### 5 Estrutura Obrigatória do Relatório (Parte 1)
 - [ ] 1. **Introdução:** objetivo, análises e hipóteses iniciais.
