@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from src.plots import (
+    generate_bayes_figures,
     generate_eda_figures,
     generate_mle_figures,
     plot_eda_boxplots_overview,
@@ -191,3 +192,18 @@ def test_mle_plot_single_client_custom_pair_and_zero_binomial(tmp_path: Path) ->
         out_path=tmp_path / "zero_binomial.png",
     )
     assert zero_bin.exists() and zero_bin.stat().st_size > 1000
+
+
+def test_generate_bayes_figures_outputs_and_immutability(tmp_path: Path) -> None:
+    df = _make_synthetic_df()
+    df_before = df.copy(deep=True)
+
+    outputs = generate_bayes_figures(df, figures_dir=tmp_path)
+
+    assert len(outputs) == 5
+    for path in outputs.values():
+        assert path.exists()
+        assert path.suffix == ".png"
+        assert path.stat().st_size > 1000
+
+    pd.testing.assert_frame_equal(df, df_before)
