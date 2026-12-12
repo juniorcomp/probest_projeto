@@ -1,0 +1,19 @@
+\section{Descrição do Dataset}
+
+O conjunto de dados analisado (\texttt{data/raw/ndt\_tests\_corrigido.csv}) contém \textbf{7.087 medições} NDT sem valores vazios ou erros de leitura, coletadas ao longo de aproximadamente 30 dias entre \texttt{2025-08-01 00:02:31 UTC} e \texttt{2025-08-30 23:54:52 UTC}. Os registros cobrem \textbf{13 clientes} (\texttt{client01} a \texttt{client13}) e \textbf{7 servidores} (\texttt{server01} a \texttt{server07}), estruturados em oito colunas:
+\begin{itemize}
+  \item \texttt{timestamp}: data e hora da coleta em UTC;
+  \item \texttt{download\_throughput\_bps} e \texttt{upload\_throughput\_bps}: taxas de transferência de download e upload em bits por segundo (\texttt{bps}), convertidas para \texttt{Mbps} ($\times 10^{-6}$) nas tabelas e figuras de exibição mantendo os cálculos internos em SI;
+  \item \texttt{rtt\_download\_sec} e \texttt{rtt\_upload\_sec}: tempo de ida e volta (\textit{Round-Trip Time}) em segundos (\texttt{s}), exibidos em milissegundos (\texttt{ms}, $\times 10^{3}$);
+  \item \texttt{packet\_loss\_percent}: perda de pacotes registrada na escala percentual $[0, 100]$, convertida obrigatoriamente para fração unitária $p_t = \texttt{packet\_loss\_percent} / 100 \in [0, 1]$ antes da modelagem Beta--Binomial;
+  \item \texttt{client} e \texttt{server}: identificadores categóricos do cliente de origem e do servidor de destino.
+\end{itemize}
+
+\subsection*{Pré-processamento e Reprodutibilidade}
+
+A auditoria automática em \texttt{src/data.py} identificou três cuidados indispensáveis antes de qualquer modelagem estatística:
+\begin{enumerate}
+  \item \textbf{Tratamento de sentinelas negativas (\texttt{< 0}):} exatamente \textbf{7 linhas} (0{,}0988\% do total) contêm códigos de erro negativos indicando falha unilateral do teste --- 5 linhas com falha no sentido de download (\texttt{download\_throughput\_bps = -1.0}, \texttt{rtt\_download\_sec = -0.001} e \texttt{packet\_loss\_percent = -1.0}, porém com upload válido) e 2 linhas com falha no sentido de upload (\texttt{upload\_throughput\_bps = -1.0} e \texttt{rtt\_upload\_sec = -1.0}, com download válido). Seguindo a decisão metodológica \texttt{D01}, adotou-se a substituição de qualquer métrica com valor $< 0$ por \texttt{NaN} por variável, preservando a direção válida da medição e evitando descartar registros íntegros. Após essa limpeza, restam \textbf{7.082} observações válidas de download/perda e \textbf{7.085} de upload (com suporte estritamente positivo em todas as vazões e RTTs).
+  \item \textbf{Ordenação cronológica em UTC:} o arquivo CSV bruto não vem ordenado por \texttt{timestamp}. Todos os dados limpos são ordenados deterministicamente por \texttt{(timestamp, client, server)} em \texttt{data/processed/ndt\_tests\_clean.csv} antes do particionamento temporal 70\% treino / 30\% teste da Seção~4.2, garantindo que previsões futuras dependam exclusivamente do passado observado.
+  \item \textbf{Preservação de escala:} todas as transformações de unidade (\texttt{bps} $\to$ \texttt{Mbps}, \texttt{s} $\to$ \texttt{ms} e \texttt{\%} $\to$ $[0, 1]$) são aplicadas de forma consistente tanto aos dados quanto aos hiperparâmetros e estimadores (na Gamma, $k$ é invariante à escala $c = 10^{-6}$, enquanto $\beta_{\text{Mbps}} = \beta_{\text{bps}}/c$; na Normal, $\mu \mapsto c\mu$ e $\sigma^2 \mapsto c^2\sigma^2$).
+\end{enumerate}

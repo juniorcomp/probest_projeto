@@ -1,0 +1,109 @@
+\section{Teste de Hipótese (Razão de Verossimilhança --- LRT)}
+
+\subsection{Seleção das Entidades e Origem dos Parâmetros Fixos (\texttt{D02}, \texttt{D10})}
+
+Mantendo continuidade direta com os modelos ajustados na Parte~1, comparam-se os clientes \textbf{\texttt{client13}} (grupo $A$, $n_A = 644$) e \textbf{\texttt{client10}} (grupo $B$, $n_B = 664$, total combinado $n = n_A + n_B = 1.308$). Conforme evidenciado na EDA (Seção~3 da Parte~1), os dois clientes representam regimes opostos de desempenho e conectividade: \texttt{client13} apresenta vazão alta e estável ($593{,}93\text{ Mbps}$ DL; $294{,}76\text{ Mbps}$ UL) com baixa latência uniforme ($11{,}75\text{ ms}$ DL; $12{,}99\text{ ms}$ UL), enquanto \texttt{client10} opera com vazão reduzida ($231{,}79\text{ Mbps}$ DL; $37{,}35\text{ Mbps}$ UL) e RTT médio $6$--$7\times$ maior com cauda pesada ($87{,}20\text{ ms}$ DL; $67{,}73\text{ ms}$ UL).
+
+Seguindo a decisão metodológica \texttt{D10}, adotam-se os sentidos de \textbf{download} como testes principais e os de \textbf{upload} como análise complementar, ao nível de significância $\alpha = 0{,}05$ ($\chi^2_{1, 0{,}95} = 3{,}8415$). Os parâmetros comuns supostos conhecidos nos testes --- \textit{shape} $k$ na Gamma e variância $\sigma^2$ (\texttt{ddof=0}) na Normal --- são estimados via MLE sobre a \textbf{amostra combinada $A \cup B$} ($n = 1.308$), impondo estritamente a restrição estrutural de $H_0$ na estimação conjunta e evitando viés artificial a favor de $H_1$.
+
+\subsection{LRT Modelo Gama--Gama para \textit{Throughput} (Seção~6.1 do Guia)}
+
+Seja $Y_{gi} \mid \beta_g \sim \mathrm{Gamma}(k, \beta_g)$ com $k > 0$ conhecido e densidade $f(y \mid \beta_g) = \frac{\beta_g^k}{\Gamma(k)} y^{k-1} e^{-\beta_g y}$ ($y > 0$), para $g \in \{A, B\}$ e $i = 1, \dots, n_g$. Deseja-se testar a igualdade das taxas (e portanto das médias $k/\beta_g$):
+\[
+  H_0: \beta_A = \beta_B = \beta \qquad \text{vs.} \qquad H_1: \beta_A \neq \beta_B.
+\]
+
+\subsubsection*{1. Verossimilhança sob $H_0$ ($L_0(\hat{\beta})$)}
+Sob $H_0$, a função de verossimilhança conjunta das $n = n_A + n_B$ observações é:
+\[
+  L_0(\beta) = \prod_{g \in \{A, B\}} \prod_{i=1}^{n_g} \frac{\beta^k}{\Gamma(k)}\, y_{gi}^{k-1} e^{-\beta y_{gi}}
+  = \frac{\beta^{nk}}{\Gamma(k)^n}\left(\prod_{g,i} y_{gi}^{k-1}\right) \exp\!\left(-\beta(n_A \bar{Y}_A + n_B \bar{Y}_B)\right).
+\]
+Usando que a média conjunta satisfaz $n\bar{Y} = n_A\bar{Y}_A + n_B\bar{Y}_B$, o logaritmo natural da verossimilhança é:
+\[
+  \ell_0(\beta) = nk\log\beta - n\log\Gamma(k) + (k-1)\sum_{g,i}\log y_{gi} - \beta\, n\bar{Y}.
+\]
+Derivando em relação a $\beta$ e igualando a zero ($\partial^2\ell_0/\partial\beta^2 = -nk/\beta^2 < 0$ garante máximo global), obtém-se $\frac{\partial\ell_0}{\partial\beta} = \frac{nk}{\beta} - n\bar{Y} = 0 \implies \hat{\beta} = \frac{k}{\bar{Y}}$. Logo:
+\begin{equation}
+  L_0(\hat{\beta}) = \left(\frac{k}{\bar{Y}}\right)^{nk} \frac{1}{\Gamma(k)^n}\left(\prod_{g,i} y_{gi}^{k-1}\right) e^{-nk}.
+\end{equation}
+
+\subsubsection*{2. Verossimilhança sob $H_1$ ($L_1(\hat{\beta}_A, \hat{\beta}_B)$)}
+Sob $H_1$, as taxas $\beta_A$ e $\beta_B$ são maximizadas de forma independente em cada grupo. Pelo mesmo cálculo anterior aplicado separadamente a $A$ e $B$, resultam os estimadores $\hat{\beta}_A = k/\bar{Y}_A$ e $\hat{\beta}_B = k/\bar{Y}_B$, e:
+\begin{equation}
+  L_1(\hat{\beta}_A, \hat{\beta}_B) = \left(\frac{k}{\bar{Y}_A}\right)^{n_A k}\left(\frac{k}{\bar{Y}_B}\right)^{n_B k} \frac{1}{\Gamma(k)^n}\left(\prod_{g,i} y_{gi}^{k-1}\right) e^{-(n_A + n_B)k}.
+\end{equation}
+
+\subsubsection*{3. Prova da forma fechada de $-2\log\Lambda$}
+Calculando a razão $\Lambda = L_0(\hat{\beta}) / L_1(\hat{\beta}_A, \hat{\beta}_B)$, os fatores $\Gamma(k)^n$, $\prod_{g,i} y_{gi}^{k-1}$, $k^{nk}$ e $e^{-nk}$ cancelam-se integralmente:
+\[
+  \Lambda = \frac{\bar{Y}^{-nk}}{\bar{Y}_A^{-n_A k}\,\bar{Y}_B^{-n_B k}}
+  = \left(\frac{\bar{Y}_A}{\bar{Y}}\right)^{n_A k}\left(\frac{\bar{Y}_B}{\bar{Y}}\right)^{n_B k}.
+\]
+Aplicando $-2\log(\cdot)$ (com logaritmo natural):
+\begin{equation}
+  W = -2\log\Lambda = -2\left[n_A k \log\!\left(\frac{\bar{Y}_A}{\bar{Y}}\right) + n_B k \log\!\left(\frac{\bar{Y}_B}{\bar{Y}}\right)\right]
+  = 2k\left[n_A\log\!\left(\frac{\bar{Y}}{\bar{Y}_A}\right) + n_B\log\!\left(\frac{\bar{Y}}{\bar{Y}_B}\right)\right]. \quad \blacksquare
+\end{equation}
+
+\subsection{LRT Modelo Normal--Normal para RTT (Seção~6.2 do Guia)}
+
+Seja $Y_{gi} \mid \mu_g \sim \mathcal{N}(\mu_g, \sigma^2)$ com $\sigma^2 > 0$ conhecida, testando:
+\[
+  H_0: \mu_A = \mu_B = \mu \qquad \text{vs.} \qquad H_1: \mu_A \neq \mu_B.
+\]
+
+\subsubsection*{1. Verossimilhança sob $H_0$ ($L_0(\hat{\mu})$)}
+Sob $H_0$, a log-verossimilhança é $\ell_0(\mu) = -\frac{n}{2}\log(2\pi\sigma^2) - \frac{1}{2\sigma^2}\sum_{g \in \{A,B\}}\sum_{i=1}^{n_g}(y_{gi}-\mu)^2$. Derivando em $\mu$ e igualando a zero obtém-se a média conjunta $\hat{\mu} = \bar{Y} = \frac{n_A\bar{Y}_A + n_B\bar{Y}_B}{n_A + n_B}$, donde:
+\begin{equation}
+  L_0(\hat{\mu}) = (2\pi\sigma^2)^{-n/2} \exp\!\left(-\frac{1}{2\sigma^2}\sum_{g \in \{A,B\}}\sum_{i=1}^{n_g}(y_{gi} - \bar{Y})^2\right).
+\end{equation}
+
+\subsubsection*{2. Verossimilhança sob $H_1$ ($L_1(\hat{\mu}_A, \hat{\mu}_B)$)}
+Sob $H_1$, a maximização por grupo fornece $\hat{\mu}_A = \bar{Y}_A$ e $\hat{\mu}_B = \bar{Y}_B$, resultando em:
+\begin{equation}
+  L_1(\hat{\mu}_A, \hat{\mu}_B) = (2\pi\sigma^2)^{-n/2} \exp\!\left(-\frac{1}{2\sigma^2}\left[\sum_{i=1}^{n_A}(y_{Ai} - \bar{Y}_A)^2 + \sum_{i=1}^{n_B}(y_{Bi} - \bar{Y}_B)^2\right]\right).
+\end{equation}
+
+\subsubsection*{3. Prova da forma fechada de $W = -2\log\Lambda$}
+Somando e subtraindo $\bar{Y}_g$ dentro de cada parcela quadrática sob $H_0$, o termo cruzado $2(\bar{Y}_g - \bar{Y})\sum_{i=1}^{n_g}(y_{gi}-\bar{Y}_g)$ anula-se identicamente, produzindo a decomposição ortogonal:
+\[
+  \sum_{i=1}^{n_g}(y_{gi} - \bar{Y})^2 = \sum_{i=1}^{n_g}(y_{gi} - \bar{Y}_g)^2 + n_g(\bar{Y}_g - \bar{Y})^2, \qquad g \in \{A, B\}.
+\]
+Tomando $W = -2\log\Lambda = -2\left(\log L_0(\hat{\mu}) - \log L_1(\hat{\mu}_A, \hat{\mu}_B)\right)$, as constantes $(2\pi\sigma^2)^{-n/2}$ e as somas intra-grupo $\sum_{i}(y_{gi} - \bar{Y}_g)^2$ cancelam-se exatamente:
+\[
+  W = \frac{1}{\sigma^2}\left[n_A(\bar{Y}_A - \bar{Y})^2 + n_B(\bar{Y}_B - \bar{Y})^2\right].
+\]
+Expressando os desvios em função da diferença entre médias, $\bar{Y}_A - \bar{Y} = \frac{n_B}{n_A + n_B}(\bar{Y}_A - \bar{Y}_B)$ e $\bar{Y}_B - \bar{Y} = -\frac{n_A}{n_A + n_B}(\bar{Y}_A - \bar{Y}_B)$, segue diretamente:
+\begin{align}
+  W &= \frac{(\bar{Y}_A - \bar{Y}_B)^2}{\sigma^2(n_A + n_B)^2}\left(n_A n_B^2 + n_B n_A^2\right) \nonumber \\
+    &= \frac{(\bar{Y}_A - \bar{Y}_B)^2}{\sigma^2(n_A + n_B)^2}\, n_A n_B (n_A + n_B)
+     = \frac{1}{\sigma^2}\frac{n_A n_B}{n_A + n_B}(\bar{Y}_A - \bar{Y}_B)^2. \quad \blacksquare
+\end{align}
+
+\subsection{Resultados Numéricos e Decisão Estatística (\texorpdfstring{$\alpha = 0{,}05$}{alpha = 0,05})}
+
+A Tabela~\ref{tab:lrt_results} apresenta os valores calculados por \texttt{src/lrt.py} para download (principal) e upload (complementar), e as Figuras~\ref{fig:lrt_comp} e \ref{fig:lrt_chi2} ilustram o ajuste sob $H_0$ vs.\ $H_1$ e a posição extrema das estatísticas observadas em relação à região crítica $\chi^2_{1, 0{,}95} = 3{,}8415$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Resultados dos Testes de Razão de Verossimilhança (\texttt{client13} vs.\ \texttt{client10}, $\alpha = 0{,}05$, $\chi^2_{1, 0{,}95} = 3{,}8415$).}
+  \label{tab:lrt_results}
+  \input{../tables/latex/tab_lrt_results.tex}
+\end{table}
+
+Como $W_{\text{obs}} > 3{,}8415$ em todos os quatro testes (com valores entre $187{,}85$ e $1.402{,}34$ e $p$-valores $\le 9{,}37 \times 10^{-43}$), \textbf{rejeita-se $H_0$ em todos os cenários}, confirmando diferenças altamente significativas tanto nas taxas de \textit{throughput} ($\beta_A \neq \beta_B$) quanto nas médias de latência RTT ($\mu_A \neq \mu_B$). Nota-se também que os testes unitários verificaram a identidade numérica exata $-2(\log L_0 - \log L_1) = W_{\text{obs}}$ e a invariância de $W_{\text{obs}}$ entre unidades SI (\texttt{bps}, \texttt{s}) e de exibição (\texttt{Mbps}, \texttt{ms}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{lrt_group_comparison_client13_vs_client10.png}
+  \caption{Comparação entre densidades ajustadas sob $H_0$ (combinada) e $H_1$ (por cliente) nos quatro testes LRT.}
+  \label{fig:lrt_comp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{lrt_chi2_summary_client13_vs_client10.png}
+  \caption{Região crítica de $\chi^2_1$ ($\alpha = 0{,}05$) e estatísticas observadas $W_{\text{obs}}$ em escala logarítmica.}
+  \label{fig:lrt_chi2}
+\end{figure}

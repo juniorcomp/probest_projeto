@@ -1,0 +1,15 @@
+\section{Introdução}
+
+O desempenho de conexões na Internet é regido por fenômenos estocásticos altamente heterogêneos --- congestionamento de filas, roteamento interdomínio, interação do produto banda-atraso (BDP) no controle TCP e surtos intermitentes de descarte de pacotes --- nos quais médias globais frequentemente ocultam degradações severas percebidas pelo usuário final. O objetivo deste projeto é aplicar métodos rigorosos de Estatística Descritiva, Estimação por Máxima Verossimilhança (MLE), Inferência Bayesiana com \textit{priors} conjugadas e Testes de Razão de Verossimilhança (LRT) a medições reais da plataforma \textit{Measurement Lab Network Diagnostic Tool} (M-Lab NDT).
+
+Na \textbf{Parte 1}, o trabalho executa quatro frentes principais:
+\begin{enumerate}
+  \item \textbf{Auditoria e pré-processamento:} tratamento determinístico de valores sentinela negativos, conversão de escala percentual para fração unitária e ordenação cronológica em UTC;
+  \item \textbf{Análise Exploratória de Dados (EDA):} sumarização das cinco variáveis de interesse para os 13 clientes e 7 servidores com quantis de cauda ($P_{10}, P_{90}, P_{95}, P_{99}$), seleção de um par contrastante de entidades (\texttt{client13} e \texttt{client10}), análise gráfica e proposição de famílias paramétricas candidatas;
+  \item \textbf{Máxima Verossimilhança (MLE):} cálculo de $\hat{\theta}_{\text{MLE}}$ para os cinco modelos candidatos e diagnóstico de aderência por sobreposição de densidade/massa e QQ-plots;
+  \item \textbf{Inferência Bayesiana:} atualização conjugada (\textit{Normal--Normal}, \textit{Beta--Binomial} e \textit{Gama--Gama}) sob particionamento temporal 70\% treino / 30\% teste livre de \textit{data leakage}, avaliação da \textit{posterior predictive} frente aos dados futuros reais e análise de sensibilidade entre \textit{priors} fracamente informativa e informativa.
+\end{enumerate}
+
+Na \textbf{Parte 2}, os mesmos modelos paramétricos são utilizados para formular e resolver analiticamente dois Testes de Razão de Verossimilhança (LRT), comparando o par selecionado em \textit{throughput} (Gama--Gama) e latência RTT (Normal--Normal).
+
+Como \textbf{hipóteses iniciais} orientadoras da investigação, postula-se que: (i) os servidores se particionam em regimes geográficos/topológicos distintos de latência, induzindo multimodalidade em clientes sujeitos a roteamento heterogêneo; (ii) a taxa de vazão e o RTT exibem correlação negativa pelo efeito BDP; (iii) modelos unimodais i.i.d.\ clássicos aderem bem a enlaces estáveis, mas apresentam limitações diagnósticas diante de tetos físicos de banda, quantização discreta de RTT, bimodalidade, inflação de zeros e \textit{drift} temporal; e (iv) sob amostras de tamanho moderado ($n \approx 450$--$664$), \textit{priors} fracamente informativas produzem estimativas praticamente indistinguíveis do MLE, enquanto \textit{priors} informativas só deslocam fortemente a \textit{posterior} onde a variância dos dados é alta ou a soma amostral é reduzida.

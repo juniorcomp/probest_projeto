@@ -1,0 +1,141 @@
+\section{Análise Exploratória de Dados (EDA)}
+
+\subsection{Estatísticas Descritivas Globais e Justificativa dos Quantis}
+
+A Tabela~\ref{tab:eda_overall} resume as estatísticas amostrais globais (\texttt{ddof=1}) para as cinco variáveis de interesse no dataset limpo.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Estatísticas descritivas globais do dataset M-Lab NDT limpo ($n = 7.082$ download/perda; $n = 7.085$ upload).}
+  \label{tab:eda_overall}
+  \input{../tables/latex/tab_eda_overall.tex}
+\end{table}
+
+Adotou-se o conjunto de quantis $\{0{,}10;\; 0{,}25;\; 0{,}50;\; 0{,}75;\; 0{,}90;\; 0{,}95;\; 0{,}99\}$ por sua relevância direta na engenharia de desempenho de redes:
+\begin{itemize}
+  \item \textbf{Caudas superiores ($P_{90}, P_{95}, P_{99}$):} métricas de latência e perda têm assimetria severa à direita, fazendo com que média e mediana mascarem eventos críticos de congestionamento e \textit{bufferbloat}. No conjunto global, a mediana de \texttt{rtt\_download\_sec} é de apenas $11{,}58\text{ ms}$, mas $P_{90} = 122{,}14\text{ ms}$ ($\approx 10{,}5\times$ maior) e $P_{99} = 233{,}30\text{ ms}$ ($\approx 20\times$ maior). Analogamente, \texttt{packet\_loss\_percent} apresenta mediana de $0{,}19\%$, enquanto $P_{95} = 9{,}25\%$ e $P_{99} = 18{,}13\%$ expõem surtos severos de descarte capazes de derrubar a janela de congestionamento TCP.
+  \item \textbf{Cauda inferior ($P_{10}$) e quartis ($P_{25}, P_{50}, P_{75}$):} para \textit{throughput}, a degradação de qualidade manifesta-se na cauda esquerda ($P_{10} = 86{,}14\text{ Mbps}$ no download e $45{,}41\text{ Mbps}$ no upload, frente às medianas de $596{,}13\text{ Mbps}$ e $297{,}94\text{ Mbps}$), enquanto o intervalo interquartil ($P_{75} - P_{25}$) quantifica a dispersão robusta sem contaminação por \textit{outliers} extremos.
+\end{itemize}
+
+\subsection{Comparação entre os 7 Servidores e os 13 Clientes}
+
+As Tabelas~\ref{tab:eda_servers_tp} e \ref{tab:eda_servers_rl} detalham as estatísticas descritivas por servidor. O volume de testes é desbalanceado: \texttt{server07} concentra \textbf{52,9\%} das medições ($n = 3.744$ download / $3.746$ upload), enquanto \texttt{server01}--\texttt{server06} somam entre $536$ e $579$ testes cada. Observam-se \textbf{três clusters operacionais bem definidos}:
+\begin{enumerate}
+  \item \textbf{Servidores locais / baixa latência (\texttt{server01}, \texttt{server02}, \texttt{server03}):} apresentam RTT de download extremamente baixo e concentrado (médias de $11{,}29$ a $11{,}47\text{ ms}$, medianas idênticas de $11{,}00\text{ ms}$, DP entre $2{,}28$ e $2{,}54\text{ ms}$, $P_{99} \le 18{,}65\text{ ms}$), RTT de upload igualmente baixo ($12{,}64$--$13{,}06\text{ ms}$), as maiores vazões médias do conjunto ($637{,}07$--$642{,}23\text{ Mbps}$ em download; $437{,}09$--$448{,}24\text{ Mbps}$ em upload) e perda moderada ($1{,}99\%$--$2{,}26\%$ em média).
+  \item \textbf{Servidores remotos / alta latência (\texttt{server04}, \texttt{server05}, \texttt{server06}):} registram RTT médio cerca de $11\times$ superior ao bloco local ($123{,}08$ a $129{,}43\text{ ms}$ em download; $124{,}03$ a $130{,}85\text{ ms}$ em upload; $P_{90} \approx 223$--$232\text{ ms}$ e máximos até $398{,}05\text{ ms}$). Pelo limite do produto banda-atraso (BDP), o \textit{throughput} médio de download cai para $196{,}92$--$205{,}37\text{ Mbps}$ ($\approx 3{,}1\times$ menor que \texttt{server01}--\texttt{03}) e a perda exibe forte assimetria com excesso de zeros (mediana $0{,}00\%$, mas $P_{99}$ entre $18{,}99\%$ e $20{,}35\%$).
+  \item \textbf{Servidor misto dominante (\texttt{server07}):} combina alta vazão ($585{,}53\text{ Mbps}$ em download; $449{,}14\text{ Mbps}$ em upload) e \texttt{rtt\_upload\_sec} estável ($7{,}64 \pm 5{,}12\text{ ms}$, $P_{99}=19{,}74\text{ ms}$) com um \texttt{rtt\_download\_sec} fortemente multimodal (mediana $9{,}00\text{ ms}$, média $29{,}63\text{ ms}$, $P_{90}=117{,}00\text{ ms}$, $P_{99}=229{,}67\text{ ms}$).
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Estatísticas de \textit{throughput} (Mbps) para cada um dos 7 servidores.}
+  \label{tab:eda_servers_tp}
+  \input{../tables/latex/tab_eda_servers_throughput.tex}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Estatísticas de RTT (ms) e perda de pacotes (\%) para cada um dos 7 servidores.}
+  \label{tab:eda_servers_rl}
+  \input{../tables/latex/tab_eda_servers_rtt_loss.tex}
+\end{table}
+
+O cruzamento \texttt{client} $\times$ \texttt{server} (\texttt{eda\_client\_server\_summary.csv}) confirma que todos os 13 clientes medem contra todos os 7 servidores em proporções similares ($\approx 249$--$343$ testes em \texttt{server07} e $22$--$65$ em cada um de \texttt{server01}--\texttt{06}, totalizando de $461$ linhas no \texttt{client04} a $664$ no \texttt{client10}). Assim, as diferenças entre clientes nas Tabelas~\ref{tab:eda_clients_tp} e \ref{tab:eda_clients_rl} refletem características próprias de acesso e roteamento:
+\begin{itemize}
+  \item \textbf{Alta vazão bimodal + baixa perda (\texttt{client01}, \texttt{02}, \texttt{03}, \texttt{04}, \texttt{06}, \texttt{07}, \texttt{09}):} atingem $707$--$891\text{ Mbps}$ nos servidores locais/misto, mas caem para $141$--$176\text{ Mbps}$ em \texttt{server04}--\texttt{06} (RTT $\approx 116$--$138\text{ ms}$), com destaque para \texttt{client01} ($650{,}33\text{ Mbps}$ DL / $714{,}05\text{ Mbps}$ UL) e \texttt{client09} (perda média de apenas $0{,}48\%$).
+  \item \textbf{Alta perda / enlaces degradados (\texttt{client05}, \texttt{client08}):} \texttt{client05} tem a maior perda média ($6{,}31\%$, mediana $8{,}28\%$), enquanto \texttt{client08} sofre o maior pico de perda ($22{,}39\%$) e uma quebra não estacionária de $\approx 6\times$ no download ao longo do mês (média de $89{,}7\text{ Mbps}$ nos primeiros 70\% vs.\ $569{,}0\text{ Mbps}$ nos 30\% finais).
+  \item \textbf{Forte assimetria e rota longa extrema (\texttt{client10}, \texttt{client12}):} em \texttt{server04}--\texttt{06}, o RTT de ambos salta para $225{,}9$--$228{,}9\text{ ms}$ (o dobro dos demais clientes). O \texttt{client10} apresenta o menor upload do dataset ($37{,}35 \pm 9{,}27\text{ Mbps}$) e o maior RTT médio de download ($87{,}20 \pm 103{,}42\text{ ms}$, $P_{99}=246{,}04\text{ ms}$), enquanto \texttt{client12} possui a menor perda global ($0{,}064\%$).
+  \item \textbf{Baixa latência homogênea entre servidores (\texttt{client11}, \texttt{client13}):} mantêm RTT entre $10$ e $15\text{ ms}$ mesmo em \texttt{server04}--\texttt{06}. O \texttt{client13} é o perfil mais estável e unimodal do conjunto (DL $593{,}93 \pm 22{,}02\text{ Mbps}$, UL $294{,}76 \pm 16{,}58\text{ Mbps}$, RTT DL $11{,}75 \pm 5{,}66\text{ ms}$), porém com perda crônica elevada ($5{,}34 \pm 1{,}21\%$).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Estatísticas de \textit{throughput} (Mbps) para cada um dos 13 clientes.}
+  \label{tab:eda_clients_tp}
+  \input{../tables/latex/tab_eda_clients_throughput.tex}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Estatísticas de RTT (ms) e perda de pacotes (\%) para cada um dos 13 clientes.}
+  \label{tab:eda_clients_rl}
+  \input{../tables/latex/tab_eda_clients_rtt_loss.tex}
+\end{table}
+
+\subsection{Seleção de Entidades (\texttt{client13} e \texttt{client10}) e Análise Gráfica}
+
+Selecionou-se o par \textbf{\texttt{client13}} ($n=644$) e \textbf{\texttt{client10}} ($n=664$) para as análises gráficas, MLE, Inferência Bayesiana e LRT (Tabela~\ref{tab:eda_selected}). A escolha fundamenta-se em quatro razões: (i) são duas das maiores séries com \textbf{zero sentinelas negativas} cobrindo o mês completo; (ii) oferecem máximo contraste estatístico entre um perfil \textbf{unimodal e compacto} (\texttt{client13}) e um perfil \textbf{multimodal de cauda pesada e fortemente assimétrico} (\texttt{client10}); (iii) apresentam regimes contrastantes no particionamento temporal 70/30 (Tabela~\ref{tab:eda_temporal_split}): \texttt{client13} é praticamente estacionário ($\Delta_{\text{média}} \le 5{,}1\%$), ao passo que \texttt{client10} combina upload/RTT estáveis com \textit{drift} moderado em download ($-20{,}3\%$ na média, $-74{,}0\%$ na mediana) e perda ($+39{,}4\%$), enriquecendo a avaliação preditiva sem a ruptura abrupta de \texttt{client08}; e (iv) garantem continuidade direta entre a Parte~1 e os LRTs da Parte~2.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparativo direto das cinco métricas para \texttt{client13} ($n=644$) e \texttt{client10} ($n=664$).}
+  \label{tab:eda_selected}
+  \input{../tables/latex/tab_eda_selected.tex}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Estabilidade temporal no split cronológico 70\% treino / 30\% teste para os clientes selecionados.}
+  \label{tab:eda_temporal_split}
+  \input{../tables/latex/tab_eda_temporal_split.tex}
+\end{table}
+
+As Figuras~\ref{fig:eda_overview} a \ref{fig:eda_scatter} ilustram as distribuições empíricas observadas:
+\begin{itemize}
+  \item \textbf{Panorama geral e boxplots (Figuras~\ref{fig:eda_overview} e \ref{fig:eda_box_selected}):} confirmam os três clusters de servidores e a distância estrutural entre \texttt{client13} (IIQ estreito em vazão e RTT, porém perda persistentemente em torno de $5{,}3\%$) e \texttt{client10} (IIQ amplo em download e RTT de download, upload limitado abaixo de $46{,}52\text{ Mbps}$ e dezenas de \textit{outliers} superiores de perda até $19{,}29\%$).
+  \item \textbf{Histogramas de \textit{throughput} (Figura~\ref{fig:eda_hist_tp}):} em \texttt{client13}, a vazão concentra-se junto ao teto físico do enlace ($600\text{ Mbps}$ DL / $300\text{ Mbps}$ UL) com raros \textit{outliers} à esquerda ($132{,}99\text{ Mbps}$ e $56{,}83\text{ Mbps}$, detalhados no \textit{inset} \textit{Zoom P01--P99}); em \texttt{client10}, o download é bimodal ($\approx 80\text{ Mbps}$ em servidores remotos vs.\ $\approx 420\text{ Mbps}$ em locais/misto) e o upload tem assimetria negativa ($37{,}35 < 40{,}76\text{ Mbps}$).
+  \item \textbf{Histogramas de RTT e cauda $P_{99}$ (Figura~\ref{fig:eda_hist_rtt}):} \texttt{client13} forma um núcleo unimodal entre $7$ e $20\text{ ms}$ com escassos picos até $117\text{ ms}$; \texttt{client10} divide-se nitidamente entre rotas locais/mistas ($\approx 10$--$25\text{ ms}$) e rotas remotas \texttt{server04--06} ($\approx 215$--$255\text{ ms}$), levando $P_{99}$ a $246{,}04\text{ ms}$ (DL) e $247{,}18\text{ ms}$ (UL).
+  \item \textbf{Histogramas de perda (Figura~\ref{fig:eda_hist_loss}):} \texttt{client13} concentra-se entre $3\%$ e $7\%$ (apenas $0{,}2\%$ de zeros), enquanto \texttt{client10} exibe forte inflação de zeros ($33{,}0\%$ de zeros exatos, mediana $0{,}007\%$) intercalada com surtos até $19{,}29\%$.
+  \item \textbf{Dispersão \textit{Throughput} vs.\ RTT de Download (Figura~\ref{fig:eda_scatter}):} ambos exibem correlação monotônica negativa segundo Spearman ($\rho_s = -0{,}528$, $p = 1{,}88 \times 10^{-47}$ para \texttt{client13}; $\rho_s = -0{,}595$, $p = 8{,}15 \times 10^{-65}$ para \texttt{client10}). Em \texttt{client10}, fica evidente o gargalo do BDP: todo teste com $\text{RTT} > 200\text{ ms}$ (bloco \texttt{Remotos} e fração roteada do \texttt{server07}) cai abaixo de $\approx 90\text{ Mbps}$.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{eda_box_overview_clientes_servidores.png}
+  \caption{Panorama comparativo dos 13 clientes e 7 servidores em \textit{throughput} e RTT de download.}
+  \label{fig:eda_overview}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{eda_hist_throughput_client13_vs_client10.png}
+  \caption{Histogramas de \textit{throughput} de download e upload para \texttt{client13} e \texttt{client10}, com \textit{inset} P01--P99.}
+  \label{fig:eda_hist_tp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{eda_hist_rtt_client13_vs_client10.png}
+  \caption{Histogramas de RTT de download e upload com destaque para média, mediana, $P_{99}$ e \textit{Zoom P01--P99}.}
+  \label{fig:eda_hist_rtt}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{eda_hist_packet_loss_client13_vs_client10.png}
+  \caption{Histogramas de perda de pacotes (\%) evidenciando perda crônica em \texttt{client13} e excesso de zeros em \texttt{client10}.}
+  \label{fig:eda_hist_loss}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{eda_box_metrics_client13_vs_client10.png}
+  \caption{Boxplots comparativos das cinco variáveis de desempenho entre \texttt{client13} e \texttt{client10}.}
+  \label{fig:eda_box_selected}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{eda_scatter_throughput_vs_rtt_client13_vs_client10.png}
+  \caption{Relação \textit{throughput} vs.\ RTT de download por cluster de servidor e correlação de Spearman ($\rho_s$).}
+  \label{fig:eda_scatter}
+\end{figure}
+
+\subsection{Definição dos Modelos Paramétricos Candidatos}
+
+Com base nas propriedades físicas e na estrutura analítica exigida para MLE, priors conjugadas e LRT, definem-se os cinco modelos candidatos:
+\begin{enumerate}
+  \item \textbf{\texttt{download\_throughput\_bps} e \texttt{upload\_throughput\_bps} $\sim \mathrm{Gamma}(k, \beta)$ ($y > 0$, \textit{shape} $k > 0$, \textit{rate} $\beta > 0$):} captura suporte estritamente positivo e assimetria de taxas de transmissão, sendo compatível com o modelo Gama--Gama conjugado e o LRT de taxa. Limitação esperada: por ser unimodal e tipicamente assimétrica à direita, não representa diretamente a bimodalidade do download de \texttt{client10} nem o platô abrupto do teto de banda de \texttt{client13}.
+  \item \textbf{\texttt{rtt\_download\_sec} e \texttt{rtt\_upload\_sec} $\sim \mathcal{N}(\mu, \sigma^2)$:} recomendada para latência pelo Teorema do Limite Central e base dos modelos Normal--Normal e LRT de médias. Ajusta adequadamente o núcleo compacto de \texttt{client13} ($11{,}75 \pm 5{,}66\text{ ms}$), mas terá desvios severos em \texttt{client10} devido à bimodalidade ($15\text{ ms}$ vs.\ $227\text{ ms}$) e à atribuição de massa não nula a valores negativos quando $\sigma > \mu$.
+  \item \textbf{\texttt{packet\_loss\_percent} $\to X_t \sim \mathrm{Binomial}(n_t, p)$ ($p \in [0, 1]$, $n_t = 1.000$):} após divisão por $100$, a perda torna-se uma proporção compatível com a família Beta--Binomial mediante contagem discretizada $x_t = \operatorname{round}(p_t \cdot n_t)$ com $n_t = 1.000$ fixo. Limitação esperada: supõe probabilidade constante $p$ (i.i.d.) e subestimará a variância na presença de sobredispersão e excesso de zeros em \texttt{client10}.
+\end{enumerate}

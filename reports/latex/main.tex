@@ -1,0 +1,91 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.2cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!60!black,citecolor=blue!55!black]{hyperref}
+
+\input{metadata.tex}
+
+\graphicspath{{../figures/}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  skip=5pt
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small COE241 / COS868 (2026/2) --- Projeto M-Lab NDT}
+\fancyhead[R]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\title{%
+  \vspace{-0.8cm}
+  {\normalsize \ReportCourse}\\[0.35cm]
+  {\large \ReportSemester \ --- \ReportProfessor}\\[0.9cm]
+  \textbf{\Large \ReportTitle}\\[0.35cm]
+  {\large \ReportSubtitle}
+}
+\author{\ReportAuthors}
+\date{Dezembro de 2026}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{center}
+  \textbf{Repositório do Código e Artefatos Reprodutíveis:}\\
+  \url{\ReportRepoURL}
+\end{center}
+
+\vspace{0.4cm}
+\begin{abstract}
+Este relatório apresenta a análise estatística completa de medições reais de desempenho de rede Internet provenientes da plataforma \textit{Measurement Lab Network Diagnostic Tool} (M-Lab NDT), abrangendo 7.087 testes distribuídos entre 13 clientes e 7 servidores ao longo de agosto de 2025. Na \textbf{Parte 1}, realiza-se a limpeza auditável das sentinelas negativas, a Análise Exploratória de Dados (EDA) com quantis de cauda ($P_{10}, P_{90}, P_{95}, P_{99}$), a seleção contrastante dos clientes \texttt{client13} ($n=644$) e \texttt{client10} ($n=664$), a Estimação por Máxima Verossimilhança (MLE) com diagnósticos por PDF/PMF e QQ-plots, e a Inferência Bayesiana com \textit{priors} conjugadas (Normal--Normal, Beta--Binomial e Gama--Gama) sob divisão cronológica 70\% treino / 30\% teste sem \textit{data leakage}, incluindo análise de sensibilidade da \textit{prior} e avaliação da \textit{posterior predictive}. Na \textbf{Parte 2}, desenvolvem-se as derivações algébricas completas e a aplicação dos Testes de Razão de Verossimilhança (LRT) Gama--Gama (vazão) e Normal--Normal (latência) comparando \texttt{client13} e \texttt{client10} ao nível $\alpha = 0{,}05$.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\part*{Parte 1 --- Análise Exploratória, MLE e Inferência Bayesiana}
+\addcontentsline{toc}{part}{Parte 1 --- Análise Exploratória, MLE e Inferência Bayesiana}
+
+\input{sections/part1_01_introducao.tex}
+\input{sections/part1_02_dataset.tex}
+\input{sections/part1_03_eda.tex}
+\input{sections/part1_04_modelagem.tex}
+\input{sections/part1_05_discussao.tex}
+\input{sections/part1_06_ia_codigo.tex}
+
+\clearpage
+\setcounter{section}{0}
+\renewcommand{\theHsection}{part2.\arabic{section}}
+\renewcommand{\theHsubsection}{part2.\arabic{section}.\arabic{subsection}}
+
+\part*{Parte 2 --- Teste de Hipótese (Razão de Verossimilhança --- LRT)}
+\addcontentsline{toc}{part}{Parte 2 --- Teste de Hipótese (Razão de Verossimilhança --- LRT)}
+
+\input{sections/part2_01_lrt.tex}
+\input{sections/part2_02_discussao.tex}
+\input{sections/part2_03_ia_codigo.tex}
+
+\end{document}

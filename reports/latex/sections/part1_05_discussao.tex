@@ -1,0 +1,41 @@
+\section{Discussão e Conclusão (Parte 1)}
+
+\subsection{Interpretação dos Resultados de Rede}
+
+A análise conjunta da EDA, MLE e Inferência Bayesiana evidencia que os perfis de desempenho dos clientes M-Lab NDT são moldados pela interação entre a capacidade local de acesso e o roteamento aos servidores de medição:
+\begin{itemize}
+  \item \textbf{\texttt{client13}} representa um enlace altamente estável e bem provisionado ($593{,}93\text{ Mbps}$ em download, $294{,}76\text{ Mbps}$ em upload) que mantém baixa latência homogênea mesmo nos servidores \texttt{server04--06} ($11{,}75\text{ ms}$ em DL, $12{,}99\text{ ms}$ em UL), mas sofre perda crônica elevada ($5{,}34\%$, raramente atingindo $0\%$), possivelmente associada a \textit{policing}/AQM ou descarte ativo no enlace.
+  \item \textbf{\texttt{client10}} sofre simultaneamente limitação severa de banda de subida ($37{,}35\text{ Mbps}$) e forte heterogeneidade de rota: testes contra servidores locais permanecem em $\approx 15\text{ ms}$ e atingem $\approx 420\text{ Mbps}$, ao passo que o roteamento para \texttt{server04--06} (e parte de \texttt{server07}) eleva o RTT para $215$--$255\text{ ms}$, comprimindo a vazão para $< 90\text{ Mbps}$ pelo limite BDP ($\rho_s = -0{,}595$).
+\end{itemize}
+
+\subsection{Comparação MLE vs.\ Bayes e Efeito da \textit{Prior}}
+
+O confronto sistemático entre $\hat{\theta}_{\text{MLE,treino}}$ e $\mathbb{E}[\theta \mid D]$ (Tabela~\ref{tab:bayes_sens} e Figuras~\ref{fig:bayes_post_rl}--\ref{fig:bayes_post_tp}) confirma dois comportamentos fundamentais:
+\begin{enumerate}
+  \item \textbf{Dominância da \textit{likelihood} sob \textit{prior} fracamente informativa (\texttt{weak}):} com $n = 450$ (\texttt{client13}) e $n = 464$ (\texttt{client10}) no treino (e $n_{\text{tot}} \ge 450.000$ no Beta--Binomial), a precisão amostral sobrepuja amplamente a informação prévia difusa. Em todas as dez combinações cliente--variável, a média da \textit{posterior} difere de $\hat{\theta}_{\text{MLE,treino}}$ em menos de \textbf{0,16\%} (por exemplo, $+0{,}0024\%$ em \texttt{client13} RTT DL e $-0{,}10\%$ em \texttt{client10} RTT DL).
+  \item \textbf{Deslocamento seletivo sob \textit{prior} informativa (\texttt{informative}):} uma \textit{prior} forte só altera materialmente a \textit{posterior} quando sua precisão é comparável à precisão amostral efetiva:
+    \begin{itemize}
+      \item Em \texttt{client13} RTT, a baixa variância ($\sigma^2 = 32{,}47$ e $8{,}72\text{ ms}^2$) gera precisão dos dados muito superior à da \textit{prior} ($1/\tau_0^2 = 0{,}04$), restringindo o deslocamento de $\mu_n$ a $+0{,}20\%$ (DL) e $+0{,}04\%$ (UL). Já em \texttt{client10} RTT, a alta dispersão bimodal ($\sigma^2 = 10.852{,}4$ e $8.953{,}1\text{ ms}^2$) torna $n/\sigma^2 \approx 0{,}043$--$0{,}052$ da mesma ordem que $1/\tau_0^2 = 0{,}04$, puxando $\mu_n$ fortemente em direção a $20\text{ ms}$: \textbf{-37,29\%} em download ($87{,}52 \to 54{,}88\text{ ms}$) e \textbf{-30,84\%} em upload ($68{,}48 \to 47{,}36\text{ ms}$).
+      \item Na perda de pacotes, o peso de $a_0 + b_0 = 100.000$ equivale a cerca de $22\%$ da amostra de treino, reduzindo $\mathbb{E}[p \mid D]$ em \textbf{-16,47\%} (\texttt{client13}) e \textbf{-11,02\%} (\texttt{client10}).
+      \item No modelo Gama--Gama, $b_0 = 20.000\text{ Mbps}$ soma-se diretamente a $\sum y_i$, impactando mais onde a vazão acumulada é menor --- especialmente o upload de \texttt{client10} ($\sum y_i = 17.338\text{ Mbps}$), no qual $\mathbb{E}[\beta \mid \mathbf{y}]$ cai \textbf{-51,41\%} e a média preditiva dobra de $37{,}37$ para $76{,}91\text{ Mbps}$.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Previsão Bayesiana vs.\ Dados Reais de Teste (30\%)}
+
+Confrontando as distribuições preditivas (Figuras~\ref{fig:bayes_pred_tp}--\ref{fig:bayes_pred_loss} e Tabela~\ref{tab:bayes_weak}):
+\begin{itemize}
+  \item \textbf{Cenário estacionário (\texttt{client13}):} as médias preditivas reproduzem com notável precisão o conjunto de teste futuro ($594{,}11$ vs.\ $593{,}53\text{ Mbps}$ em DL; $294{,}80$ vs.\ $294{,}68\text{ Mbps}$ em UL; $11{,}71$ vs.\ $11{,}83\text{ ms}$ em RTT DL; $53{,}20$ vs.\ $53{,}76$ perdas). As discrepâncias restringem-se ao desvio padrão quando poucos \textit{outliers} ocorrem no teste (\texttt{rtt\_upload\_sec}: DP predito $2{,}96\text{ ms}$ vs.\ observado $7{,}90\text{ ms}$) ou devido à sobredispersão intrínseca da perda ($7{,}10$ vs.\ $12{,}43$ pacotes).
+  \item \textbf{Cenário não estacionário e multimodal (\texttt{client10}):} o \textit{drift} temporal de fim de mês em \texttt{download\_throughput\_bps} (queda de $246{,}85$ para $196{,}84\text{ Mbps}$) faz a preditiva superestimar a média do teste em $+25{,}4\%$. Em \texttt{packet\_loss\_percent}, a soma do \textit{drift} ($1{,}32\% \to 1{,}84\%$) com a inflação de zeros resulta em desvio padrão real \textbf{8,9$\times$} maior que o previsto pela Beta--Binomial ($32{,}02$ vs.\ $3{,}61$ pacotes). Já no RTT, embora média e DP globais sejam bem aproximados ($87{,}43 \pm 104{,}29\text{ ms}$ vs.\ $86{,}46 \pm 101{,}64\text{ ms}$), a forma unimodal Normal não representa os dois picos distintos ($15\text{ ms}$ e $225\text{ ms}$).
+\end{itemize}
+
+\subsection{Limitações dos Modelos Aplicados}
+
+Os diagnósticos da Parte~1 expõem cinco limitações estruturais claras dos modelos paramétricos simples:
+\begin{enumerate}
+  \item \textbf{Hipótese i.i.d.\ e estacionariedade:} violada pelo \textit{drift} temporal em \texttt{client10} e pela dependência entre variáveis (correlação entre RTT e \textit{throughput} por servidor).
+  \item \textbf{Unimodalidade:} modelos Gamma e Normal simples não capturam misturas de rotas nem saturação física do enlace (assimetria negativa de \textit{throughput}); misturas finitas ou regressão condicionada ao cluster de servidor seriam mais adequadas.
+  \item \textbf{Suporte da Normal:} quando $\sigma > \mu$ (\texttt{client10}), a Normal atribui $\approx 20\%$--$23\%$ de probabilidade a RTTs negativos impossíveis; modelos em suporte positivo (Log-Normal ou Gamma) eliminariam essa inconsistência.
+  \item \textbf{Parâmetros de incômodo fixos:} assumir $\sigma^2$ e $k$ conhecidos e exatos a partir do MLE de treino subestima marginalmente a incerteza preditiva frente a formulações totalmente hierárquicas (Normal--Inversa-Gama).
+  \item \textbf{Sobredispersão e $n_t$ constante no Beta--Binomial:} fixar $n_t = 1.000$ e um único $p$ global para todos os $t$ colapsa a incerteza posterior sobre $p$ ($n_{\text{tot}} \ge 450.000 \gg n_\star$), impedindo o modelo de absorver a variabilidade entre testes ($56{,}92\times$ acima da variância binomial em \texttt{client10}); uma extensão natural seria um modelo hierárquico Beta--Binomial por observação ($p_t \sim \mathrm{Beta}(\alpha, \beta)$) ou inflacionado em zeros.
+\end{enumerate}
