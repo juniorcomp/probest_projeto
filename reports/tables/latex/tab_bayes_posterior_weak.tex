@@ -1,0 +1,24 @@
+% Generated automatically by src/report_tables.py — do not edit manually.
+{
+\small
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llllcccc}
+\toprule
+Cliente & Variável & Modelo & Parâmetros Fixos e da \textit{Posterior} & $\mathbb{E}[\theta\mid D]$ / MLE & Preditiva ($\pm$ DP) & Teste 30\% ($\pm$ DP) & Var. Pred. / Teste \\
+\midrule
+\texttt{client13} & Throughput DL & Gama--Gama & $k=306{,}72$; $a_n=138.026{,}7$; $b_n=267.349{,}7$ & 0,5163 / 0,5163 & 594,11 $\pm$ 33,96 & 593,53 $\pm$ 21,61 & 1.153,33 / 466,78 \\
+ & Throughput UL & Gama--Gama & $k=260{,}03$; $a_n=117.013{,}1$; $b_n=132.660{,}9$ & 0,8820 / 0,8820 & 294,80 $\pm$ 18,30 & 294,68 $\pm$ 20,39 & 334,97 / 415,61 \\
+ & RTT DL & Normal--Normal & $\sigma^2=32{,}47$; $\mu_n=11{,}71$; $\tau_n^2=0{,}072$ & 11,71 / 11,71 & 11,71 $\pm$ 5,70 & 11,83 $\pm$ 5,56 & 32,54 / 30,86 \\
+ & RTT UL & Normal--Normal & $\sigma^2=8{,}72$; $\mu_n=12{,}79$; $\tau_n^2=0{,}019$ & 12,79 / 12,79 & 12,79 $\pm$ 2,96 & 13,44 $\pm$ 7,90 & 8,74 / 62,48 \\
+ & Perda & Beta--Binomial & $n_t=1.000$; $a_n=23.938$; $b_n=426.064$ & 0,05320 / 0,05319 & 53,20 $\pm$ 7,10 & 53,76 $\pm$ 12,43 & 50,48 / 154,44 \\
+\midrule
+\texttt{client10} & Throughput DL & Gama--Gama & $k=1{,}42$; $a_n=659{,}6$; $b_n=114.541{,}6$ & 0,00576 / 0,00575 & 246,86 $\pm$ 207,58 & 196,84 $\pm$ 164,85 & 43.089,85 / 27.177,02 \\
+ & Throughput UL & Gama--Gama & $k=9{,}28$; $a_n=4.304{,}6$; $b_n=17.339{,}4$ & 0,2483 / 0,2482 & 37,37 $\pm$ 12,29 & 37,30 $\pm$ 8,96 & 150,92 / 80,30 \\
+ & RTT DL & Normal--Normal & $\sigma^2=10.852{,}43$; $\mu_n=87{,}43$; $\tau_n^2=23{,}334$ & 87,43 / 87,52 & 87,43 $\pm$ 104,29 & 86,46 $\pm$ 101,64 & 10.875,76 / 10.331,52 \\
+ & RTT UL & Normal--Normal & $\sigma^2=8.953{,}05$; $\mu_n=68{,}44$; $\tau_n^2=19{,}258$ & 68,44 / 68,48 & 68,44 $\pm$ 94,72 & 65,99 $\pm$ 91,64 & 8.972,31 / 8.398,71 \\
+ & Perda & Beta--Binomial & $n_t=1.000$; $a_n=6.131$; $b_n=457.871$ & 0,01321 / 0,01321 & 13,21 $\pm$ 3,61 & 18,43 $\pm$ 32,02 & 13,07 / 1.025,38 \\
+\bottomrule
+\end{tabular}
+}%
+}

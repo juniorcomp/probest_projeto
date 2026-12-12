@@ -1,0 +1,17 @@
+% Generated automatically by src/report_tables.py — do not edit manually.
+{
+\small
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llllccrrccc}
+\toprule
+Papel & Variável & Modelo & Unid. & Parâm. $A\cup B$ & $\bar{Y}_A / \bar{Y}_B / \bar{Y}$ & $\log L_0$ & $\log L_1$ & $W_{\text{obs}}$ & $p$-valor & Decisão \\
+\midrule
+Principal & Throughput DL & $\text{Gamma}(k, \beta)$ & Mbps & $k = 1{,}6771$ & 593,93 / 231,79 / 410,09 & -9.087,00 & -8.851,67 & \textbf{470,65} & $2{,}31 \times 10^{-104}$ & \textbf{Rejeita $H_0$} \\
+Principal & RTT DL & $\mathcal{N}(\mu, \sigma^2)$ & ms & $\sigma^2 = 6.860{,}50$ & 11,75 / 87,20 / 50,05 & -7.633,10 & -7.497,45 & \textbf{271,31} & $5{,}89 \times 10^{-61}$ & \textbf{Rejeita $H_0$} \\
+Complementar & Throughput UL & $\text{Gamma}(k, \beta)$ & Mbps & $k = 1{,}1579$ & 294,76 / 37,35 / 164,09 & -7.970,84 & -7.269,67 & \textbf{1.402,34} & $6{,}53 \times 10^{-307}$ & \textbf{Rejeita $H_0$} \\
+Complementar & RTT UL & $\mathcal{N}(\mu, \sigma^2)$ & ms & $\sigma^2 = 5.215{,}78$ & 12,99 / 67,73 / 40,78 & -7.453,85 & -7.359,92 & \textbf{187,85} & $9{,}37 \times 10^{-43}$ & \textbf{Rejeita $H_0$} \\
+\bottomrule
+\end{tabular}
+}%
+}
