@@ -107,8 +107,8 @@ A partir de `reports/latex/`:
 
 ```powershell
 cd reports\latex
-pdflatex -interaction=nonstopmode -halt-on-error -output-directory=..\build main.tex
-pdflatex -interaction=nonstopmode -halt-on-error -output-directory=..\build main.tex
+pdflatex -interaction=nonstopmode -halt-on-error "-output-directory=../build" main.tex
+pdflatex -interaction=nonstopmode -halt-on-error "-output-directory=../build" main.tex
 ```
 
 *(Ou com `latexmk -pdf -outdir=../build main.tex`.)* O PDF compilado será gerado em `reports/build/main.pdf`.
