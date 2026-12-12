@@ -5,7 +5,7 @@
 - **Disciplinas:** COE241 — Estatística e Modelos Probabilísticos / COS868 — Probabilidade e Estatística para Aprendizado de Máquina
 - **Período:** Segundo Semestre de 2026
 - **Professora:** Rosa Maria Meri Leão
-- **Autores:** `<Nome Completo 1>`, `<Nome Completo 2>`
+- **Autores:** João Batista Alves Brasil Junior, Jeson Wen Chen
 - **Link para o código:** https://github.com/juniorcomp/probest_projeto
 - **Versão principal em LaTeX:** [`reports/latex/main.tex`](../latex/main.tex)
 
