@@ -6,8 +6,8 @@
 - **Período:** 2º Semestre de 2026
 - **Professora:** Rosa Maria Meri Leão
 - **Grupo:** Máximo de 2 alunos
-  - **Integrante 1:** `<Nome Completo 1>`
-  - **Integrante 2:** `<Nome Completo 2>` *(ou remover se individual)*
+  - **Integrante 1:** João Batista Alves Brasil Junior
+  - **Integrante 2:** Jeson Wen Chen
 - **Link do repositório de código:** https://github.com/juniorcomp/probest_projeto
 
 ## Prazos e Formato de Entrega

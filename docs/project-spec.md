@@ -72,4 +72,4 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 - [x] 2. **Discussão e Conclusão:** interpretação dos resultados e limitações dos modelos.
 - [x] 3. **Uso de Ferramentas de IA e Link para o código.**
 
-*(Nota de entrega: o conteúdo técnico das Partes 1 e 2 está completo e compilado em `reports/build/main.pdf`, restando apenas preencher os nomes reais em `reports/latex/metadata.tex`, disciplina e exportar o PDF final no padrão `nome_partipantes_grupo.pdf` após confirmação dos autores.)*
+*(Nota de entrega: o conteúdo técnico das Partes 1 e 2, os nomes dos integrantes — João Batista Alves Brasil Junior e Jeson Wen Chen — e ambas as disciplinas `COE241 / COS868` estão preenchidos e compilados em `reports/build/main.pdf` e `reports/build/JoaoBatistaAlvesBrasilJunior_JesonWenChen.pdf`.)*
