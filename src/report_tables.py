@@ -244,12 +244,17 @@ def _build_group_rtt_loss_tex(
             ]
             rows.append(" & ".join(cells) + r" \\")
         if idx < len(groups) - 1:
-            rows.append(r"\addlinespace[2pt]")
+            space = "1pt" if group_col == "client" else "2pt"
+            rows.append(f"\\addlinespace[{space}]")
     header = (
         f"{group_title} & Variável & Unid. & Média & Mediana & DP & "
         r"$P_{90}$ & $P_{99}$"
     )
-    font_cmd = r"\scriptsize" if group_col == "client" else r"\small"
+    font_cmd = (
+        r"\scriptsize\renewcommand{\arraystretch}{0.92}"
+        if group_col == "client"
+        else r"\small"
+    )
     fit = group_col == "client"
     return _wrap_tabular(
         "lllrrrrr",
