@@ -1,0 +1,14 @@
+\section{Uso de Ferramentas de IA e Link para o Código}
+
+O desenvolvimento da Parte~1 contou com o apoio de assistentes baseados em Inteligência Artificial ao longo das etapas de engenharia de software, auditoria de dados e documentação, sempre subordinado à validação determinística por código e verificação humana direta:
+\begin{itemize}
+  \item \textbf{Organização e inspeção inicial do dataset:} auxílio na estruturação modular do repositório, regras de governança e detecção automática das sete linhas com sentinelas negativas (\texttt{-1.0} e \texttt{-0.001} em \texttt{rtt\_download\_sec}), da escala $[0, 100]$ de perda e da desordenação cronológica do CSV bruto.
+  \item \textbf{Implementação estatística e testes sintéticos (TDD):} redação assistida das funções puras e tipadas em \texttt{src/data.py}, \texttt{src/eda.py}, \texttt{src/mle.py}, \texttt{src/bayes.py}, \texttt{src/plots.py}, \texttt{src/report\_tables.py} e \texttt{src/pipeline.py}, acompanhada da suíte \texttt{pytest} com recuperação de parâmetros em dados sintéticos (\texttt{SEED = 42}), verificação cruzada com \path{scipy.stats.betabinom} e \path{betaprime} e invariância de escala.
+  \item \textbf{Revisão crítica e inspeção visual:} todas as saídas numéricas, tabelas exportadas e 16 figuras geradas para a Parte~1 foram inspecionadas diretamente por humanos (incluindo ajustes finos em \textit{insets} de zoom e legendas), mantendo o registro contínuo de decisões e verificações em \texttt{docs/ai-usage-log.md} e \texttt{docs/decisions.md}.
+\end{itemize}
+
+\textbf{Link para o código-fonte e reprodução integral:}
+\begin{center}
+  \url{\ReportRepoURL}
+\end{center}
+O pipeline completo (\texttt{python -m src.pipeline}), os notebooks finos (\texttt{notebooks/01\_eda.ipynb} a \texttt{03\_bayes.ipynb}) e a suíte de testes (\texttt{python -m pytest -v}) estão disponíveis e documentados no repositório acima.

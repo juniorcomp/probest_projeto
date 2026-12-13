@@ -1,0 +1,14 @@
+\section{Uso de Ferramentas de IA e Link para o Código}
+
+Na Parte~2 do projeto, ferramentas de IA auxiliaram na organização das provas algébricas, na codificação modular dos testes e na geração dos gráficos diagnósticos, com validação matemática e computacional independente:
+\begin{itemize}
+  \item \textbf{Derivações algébricas e consistência matemática:} auxílio na revisão passo a passo das expressões de $L_0$, $L_1$ e do cancelamento analítico em $-2\log\Lambda$ para os casos Gama--Gama e Normal--Normal, conferidas integralmente contra o enunciado oficial (\texttt{guide/projeto\_completo.pdf}, Seções~6.1 e 6.2).
+  \item \textbf{Implementação e verificação por testes (\texttt{src/lrt.py} e \texttt{tests/test\_lrt.py}):} implementação de \texttt{lrt\_gamma\_throughput} e \texttt{lrt\_normal\_rtt} utilizando logaritmo natural (\texttt{np.log}), verificação numérica direta da igualdade $-2(\ell_0 - \ell_1) = W_{\text{obs}}$, testes de invariância de escala (\texttt{bps}/\texttt{Mbps} e \texttt{s}/\texttt{ms}) e simulações sintéticas sob $H_0$ e $H_1$ (\texttt{SEED = 42}).
+  \item \textbf{Visualização e auditoria final:} geração das figuras comparativas e de decisão $\chi^2_1$ (\path{lrt_group_comparison_*.png} e \path{lrt_chi2_summary_*.png}) com inspeção visual direta e sincronização das tabelas LaTeX/Markdown sem números digitados manualmente.
+\end{itemize}
+
+\textbf{Link para o código-fonte e reprodução integral:}
+\begin{center}
+  \url{\ReportRepoURL}
+\end{center}
+Os cálculos e figuras da Parte~2 podem ser reproduzidos diretamente via \texttt{python -m src.pipeline}, pelo notebook \texttt{notebooks/04\_lrt.ipynb} ou pelos testes unitários em \texttt{tests/test\_lrt.py}.

@@ -1,0 +1,21 @@
+\section{Discussão e Conclusão (Parte 2)}
+
+\subsection{Interpretação Prática de Redes}
+
+Os resultados dos Testes de Razão de Verossimilhança fornecem evidência estatística esmagadora de que \texttt{client13} e \texttt{client10} operam em regimes de rede fundamentalmente distintos:
+\begin{itemize}
+  \item \textbf{Testes principais (Download):} no \textit{throughput} de download, $W_{\text{obs}} = 470{,}65$ ($p = 2{,}31 \times 10^{-104}$) reflete uma média $2{,}56\times$ superior em \texttt{client13} ($593{,}93$ vs.\ $231{,}79\text{ Mbps}$). No RTT de download, $W_{\text{obs}} = 271{,}31$ ($p = 5{,}89 \times 10^{-61}$) traduz o salto de latência de $11{,}75\text{ ms}$ para $87{,}20\text{ ms}$ imposto pelas rotas remotas de \texttt{client10}.
+  \item \textbf{Testes complementares (Upload):} o contraste atinge seu ápice no \textit{throughput} de upload ($W_{\text{obs}} = 1.402{,}34$, $p = 6{,}53 \times 10^{-307}$, $\approx 365\times$ acima do limiar crítico $3{,}8415$), onde \texttt{client13} sustenta $294{,}76\text{ Mbps}$ frente a apenas $37{,}35\text{ Mbps}$ em \texttt{client10} ($\approx 7{,}9\times$ menor). Em termos de engenharia, essas diferenças inviabilizam tratar usuários com perfis tão dispares sob um mesmo SLA de qualidade de serviço sem estratificação prévia.
+\end{itemize}
+
+Um aspecto metodológico relevante observado na Figura~\ref{fig:lrt_comp} é o \textbf{efeito conservador da estimação combinada $A \cup B$}: como os dois grupos têm médias e dispersões muito distantes, a amostra combinada infla a variância estimada na Normal ($\sigma^2_{\text{pool}} = 6.860{,}50\text{ ms}^2$ vs.\ $31{,}94\text{ ms}^2$ em \texttt{client13}) e reduz o parâmetro de forma na Gamma ($k_{\text{pool}} = 1{,}6771$ vs.\ $348{,}78$ em \texttt{client13}). Esse efeito penaliza para baixo o valor de $W_{\text{obs}}$ (por exemplo, no RTT de download, usar a variância intra-grupo combinada sob $H_1$ elevaria a estatística de $271{,}31$ para $342{,}31$). Mesmo sob essa penalidade conservadora, $H_0$ é rejeitada com ampla margem em todos os testes.
+
+\subsection{Limitações dos Modelos Aplicados no LRT}
+
+Apesar da robustez qualitativa da conclusão, a interpretação exata dos valores de $p$ e das distribuições sob $H_0$ e $H_1$ está sujeita às seguintes limitações:
+\begin{enumerate}
+  \item \textbf{Homogeneidade de forma ($k_A = k_B$) e homocedasticidade ($\sigma_A^2 = \sigma_B^2$):} ambos os testes assumem que os dois clientes compartilham exatamente o mesmo parâmetro de dispersão ou forma, diferindo apenas em $\beta_g$ ou $\mu_g$. Os diagnósticos da Parte~1 mostram forte heterocedasticidade entre os grupos ($\hat{k}_{13} = 348{,}78$ vs.\ $\hat{k}_{10} = 1{,}30$ em download; $\hat{\sigma}_{13} = 5{,}65\text{ ms}$ vs.\ $\hat{\sigma}_{10} = 103{,}35\text{ ms}$ em RTT DL).
+  \item \textbf{Unimodalidade e violação de forma funcional:} como visto na Figura~\ref{fig:lrt_comp}, a densidade Normal ajustada a \texttt{client10} espalha massa sobre valores negativos impossíveis e o ajuste Gamma combinado tem formato decrescente que não representa o pico compacto de \texttt{client13} perto de $600\text{ Mbps}$.
+  \item \textbf{Dependência e não estacionariedade:} a suposição i.i.d.\ desconsidera a dependência em relação ao servidor de destino (mistura de rotas locais e remotas) e o \textit{drift} temporal de \texttt{client10} em download. Em cenários menos extremos que o contraste \texttt{client13} vs.\ \texttt{client10}, seria recomendável complementar o LRT paramétrico com testes de permutação ou Mann--Whitney estratificados por cluster de servidor.
+  \item \textbf{Parâmetros de incômodo estimados vs.\ conhecidos:} tratar $\hat{k}_{\text{MLE}}$ e $\hat{\sigma}^2_{\text{MLE}}$ como constantes exatamente conhecidas ignora a variabilidade amostral desses estimadores na calibração assintótica $\chi^2_1$, embora para $n = 1.308$ esse efeito seja secundário frente à magnitude de $W_{\text{obs}}$.
+\end{enumerate}

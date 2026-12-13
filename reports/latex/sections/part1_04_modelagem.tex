@@ -1,0 +1,164 @@
+\section{Modelagem e Inferência}
+
+\subsection{Estimação por Máxima Verossimilhança (MLE) e Diagnósticos}
+
+Na etapa de Máxima Verossimilhança, ajustaram-se os cinco modelos candidatos sobre \textbf{100\% das observações válidas} de \texttt{client13} ($n=644$) e \texttt{client10} ($n=664$), conforme a decisão \texttt{D09}, com as seguintes parametrizações explícitas:
+\begin{itemize}
+  \item \textbf{Gamma (\textit{shape--rate}):} densidade $f(y \mid k, \beta) = \frac{\beta^k}{\Gamma(k)} y^{k-1} e^{-\beta y}$ ($y > 0$). Ajustada via \texttt{scipy.stats.gamma.fit(y, floc=0)}, convertendo \texttt{scale} $= 1/\beta$ em $\hat{\beta}_{\text{MLE}} = 1/\widehat{\text{scale}}$.
+  \item \textbf{Normal:} estimadores em forma fechada $\hat{\mu}_{\text{MLE}} = \bar{r}$ e $\hat{\sigma}^2_{\text{MLE}} = \frac{1}{n}\sum_{i=1}^n (r_i - \bar{r})^2$ com \texttt{ddof=0}.
+  \item \textbf{Binomial ($n_t = 1.000$):} a partir de $p_t = \texttt{packet\_loss\_percent}/100$ e $x_t = \operatorname{round}(p_t \cdot n_t) \in \{0, \dots, 1.000\}$, o estimador fechado é $\hat{p}_{\text{MLE}} = \frac{x_{\text{tot}}}{n_{\text{tot}}} = \frac{\sum_{t=1}^n x_t}{n \cdot n_t}$.
+\end{itemize}
+
+A Tabela~\ref{tab:mle_estimates} consolida todos os estimadores numéricos $\hat{\theta}_{\text{MLE}}$ em unidades de exibição (\texttt{Mbps}, \texttt{ms} e contagens para $n_t = 1.000$). No modelo Binomial, \texttt{client13} totaliza $x_{\text{tot}} = 34.367$ perdas em $n_{\text{tot}} = 644.000$ pacotes e \texttt{client10} soma $x_{\text{tot}} = 9.815$ em $n_{\text{tot}} = 664.000$. Em unidades SI (\texttt{mle\_estimates\_si.csv}), $\hat{\beta}_{\text{bps}} = 10^{-6}\hat{\beta}_{\text{Mbps}}$ (ex.: $5{,}8724 \times 10^{-7}\text{ bps}^{-1}$ para o download de \texttt{client13}) e $\hat{\sigma}^2_{\text{s}^2} = 10^{-6}\hat{\sigma}^2_{\text{ms}^2}$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Estimativas por Máxima Verossimilhança ($\hat{\theta}_{\text{MLE}}$) sobre 100\% das amostras válidas de \texttt{client13} e \texttt{client10}.}
+  \label{tab:mle_estimates}
+  \input{../tables/latex/tab_mle_estimates.tex}
+\end{table}
+
+Os painéis diagnósticos pareados (Histograma + PDF/PMF ajustada e QQ-plot) nas Figuras~\ref{fig:mle_dl} a \ref{fig:mle_loss} revelam aspectos cruciais sobre a qualidade de ajuste:
+\begin{itemize}
+  \item \textbf{Throughput de Download e Upload --- $\mathrm{Gamma}(k, \beta)$ (Figuras~\ref{fig:mle_dl} e \ref{fig:mle_ul}):} em \texttt{client13}, poucos \textit{outliers} baixos ($132{,}99\text{ Mbps}$ DL; $56{,}83\text{ Mbps}$ UL) têm forte peso na função escore por conta do termo $\log y_i$, reduzindo $\hat{k}$ ($348{,}78$ DL; $173{,}13$ UL) e dobrando a variância teórica frente à observada ($1.011{,}40$ vs.\ $485{,}09\text{ Mbps}^2$ em DL); nos QQ-plots, o platô horizontal em $600\text{ Mbps}$ (DL) e $302{,}86\text{ Mbps}$ (UL) denuncia o limite físico do enlace. Em \texttt{client10}, a bimodalidade do download produz $\hat{k}=1{,}30$ (curva quase monotônica sobre o vale central e curva em ``S'' no QQ-plot), enquanto o upload ($k=9{,}94$) evidencia a assimetria negativa empírica frente à cauda direita da Gamma.
+  \item \textbf{RTT de Download e Upload --- $\mathcal{N}(\mu, \sigma^2)$ (Figuras~\ref{fig:mle_rtt_dl} e \ref{fig:mle_rtt_ul}):} em \texttt{client13}, a Normal captura bem o centro da distribuição ($11{,}75 \pm 5{,}65\text{ ms}$ DL e $12{,}99 \pm 4{,}99\text{ ms}$ UL, com baixa massa negativa teórica: $P(R<0)=1{,}88\%$ e $0{,}46\%$), porém o \textit{Zoom P01--P99} expõe \textbf{quantização discreta em milissegundos inteiros} ($87{,}1\%$ das medições no dataset completo, de $81{,}2\%$ no \texttt{server07} a $100{,}0\%$ no \texttt{server03}), gerando pequenos degraus no QQ-plot. Em \texttt{client10}, a mistura entre $15\text{ ms}$ e $227\text{ ms}$ infla $\hat{\sigma}_{\text{MLE}}$ para $103{,}35\text{ ms}$ (DL) e $93{,}67\text{ ms}$ (UL), fazendo o modelo Normal atribuir \textbf{19,94\%} (DL) e \textbf{23,48\%} (UL) de probabilidade a RTTs negativos fisicamente impossíveis.
+  \item \textbf{Perda de Pacotes --- $\mathrm{Binomial}(1.000, p)$ (Figura~\ref{fig:mle_loss}):} embora $\hat{p}_{\text{MLE}}$ reproduza exatamente a média empírica, há \textbf{sobredispersão severa}: em \texttt{client13}, a variância observada das contagens ($146{,}82$) é $2{,}91\times$ a variância binomial ($50{,}52$); em \texttt{client10}, a razão salta para \textbf{56,92$\times$} ($828{,}99$ vs.\ $14{,}56$), causada por \textbf{inflação de zeros} ($33{,}0\%$ de perdas $0\%$ e $61{,}4\%$ de contagens $x_t = 0$ com $n_t=1.000$, contra $P_{\text{Bin}}(X=0) \approx 3{,}41 \times 10^{-7}$) combinada a surtos até $x_t = 193$.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{mle_diag_download_throughput_client13_vs_client10.png}
+  \caption{Diagnóstico MLE $\mathrm{Gamma}(k, \beta)$ para \textit{throughput} de download (PDF + QQ-plot).}
+  \label{fig:mle_dl}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{mle_diag_upload_throughput_client13_vs_client10.png}
+  \caption{Diagnóstico MLE $\mathrm{Gamma}(k, \beta)$ para \textit{throughput} de upload (PDF + QQ-plot).}
+  \label{fig:mle_ul}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{mle_diag_rtt_download_client13_vs_client10.png}
+  \caption{Diagnóstico MLE $\mathcal{N}(\mu, \sigma^2)$ para RTT de download (PDF + QQ-plot).}
+  \label{fig:mle_rtt_dl}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{mle_diag_rtt_upload_client13_vs_client10.png}
+  \caption{Diagnóstico MLE $\mathcal{N}(\mu, \sigma^2)$ para RTT de upload (PDF + QQ-plot).}
+  \label{fig:mle_rtt_ul}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{mle_diag_packet_loss_client13_vs_client10.png}
+  \caption{Diagnóstico MLE $\mathrm{Binomial}(n_t=1.000, p)$ para perda de pacotes (PMF + QQ-plot).}
+  \label{fig:mle_loss}
+\end{figure}
+
+\subsection{Inferência Bayesiana Conjugada e Preditiva Posterior (Split 70/30)}
+
+Para avaliar a capacidade preditiva sem \textit{data leakage} (\texttt{D04}, \texttt{D09}), cada série temporal foi ordenada em UTC e dividida nos \textbf{70\% iniciais (treino)} --- \texttt{client13}: $n_{\text{treino}}=450$; \texttt{client10}: $n_{\text{treino}}=464$ --- e nos \textbf{30\% finais (teste)} --- $n_{\text{teste}}=194$ e $200$. Os parâmetros de incômodo fixos na verossimilhança ($\hat{\sigma}^2_{\text{MLE,treino}}$ e $\hat{k}_{\text{MLE,treino}}$) foram estimados \textbf{exclusivamente no conjunto de treino}.
+
+\subsubsection*{Especificação das \textit{Priors} (\texttt{D05})}
+Adotaram-se \textit{priors} conjugadas próprias fracamente informativas (\texttt{weak}) como modelo principal e um segundo conjunto informativo (\texttt{informative}) para quantificar a sensibilidade da \textit{posterior}:
+\begin{itemize}
+  \item \textbf{Normal--Normal (RTT, em ms):} $\sigma^2 = \hat{\sigma}^2_{\text{MLE,treino}}$. \textit{Prior} principal: $\mu \sim \mathcal{N}(50{,}0;\; 100^2)$ ($\tau_0 = 100\text{ ms}$, cobrindo desde enlaces locais até rotas intercontinentais). Sensibilidade: $\mu \sim \mathcal{N}(20{,}0;\; 5^2)$ (expectativa de baixa latência).
+  \item \textbf{Beta--Binomial (Perda, fração $[0,1]$):} $n_t = n_\star = 1.000$ pacotes/teste. \textit{Prior} principal: $p \sim \mathrm{Beta}(1, 1)$ (uniforme não informativa). Sensibilidade: $p \sim \mathrm{Beta}(500,\; 99.500)$ (média prévia $0{,}5\%$ equivalente ao peso de 100 testes).
+  \item \textbf{Gama--Gama (\textit{Throughput}, em Mbps):} $k = \hat{k}_{\text{MLE,treino}}$. \textit{Prior} principal: $\beta \sim \mathrm{Gamma}(1, 1)$ (difusa e própria, garantindo $a_n \gg 2$). Sensibilidade: $\beta \sim \mathrm{Gamma}(200,\; 20.000)$ (taxa prévia centrada em $\mathbb{E}[\beta] = 0{,}01\text{ Mbps}^{-1}$).
+\end{itemize}
+
+\subsubsection*{Equações Conjugadas e Distribuições Preditivas (Equações 1--25 do Guia)}
+
+\textbf{1. Modelo Normal--Normal (RTT):} com $r_i \mid \mu \sim \mathcal{N}(\mu, \sigma^2)$ e $\mu \sim \mathcal{N}(\mu_0, \tau_0^2)$, a \textit{posterior} e a \textit{posterior predictive} são:
+\begin{equation}
+  \mu \mid \mathbf{r} \sim \mathcal{N}(\mu_n, \tau_n^2), \qquad
+  \tau_n^2 = \left(\frac{1}{\tau_0^2} + \frac{n}{\sigma^2}\right)^{-1}, \qquad
+  \mu_n = \tau_n^2 \left(\frac{\mu_0}{\tau_0^2} + \frac{n\bar{r}}{\sigma^2}\right),
+\end{equation}
+\begin{equation}
+  R_{\text{novo}} \mid \mathbf{r} \sim \mathcal{N}\!\left(\mu_n,\; \sigma^2 + \tau_n^2\right), \qquad
+  \mathbb{E}[R_{\text{novo}} \mid \mathbf{r}] = \mu_n, \qquad
+  \operatorname{Var}(R_{\text{novo}} \mid \mathbf{r}) = \sigma^2 + \tau_n^2.
+\end{equation}
+
+\textbf{2. Modelo Beta--Binomial (Perda de Pacotes):} com $X_t \mid p \sim \mathrm{Binomial}(n_t, p)$, $p \sim \mathrm{Beta}(a_0, b_0)$, $x_{\text{tot}} = \sum_{t=1}^n x_t$ e $n_{\text{tot}} = n \cdot n_t$, a \textit{posterior} é $p \mid D \sim \mathrm{Beta}(a_n, b_n)$ com $a_n = a_0 + x_{\text{tot}}$ e $b_n = b_0 + (n_{\text{tot}} - x_{\text{tot}})$. Para um novo teste com $n_\star = 1.000$ pacotes, a \textit{posterior predictive} é Beta--Binomial:
+\begin{equation}
+  P(X_{\text{novo}} = m \mid D) = \binom{n_\star}{m}\frac{\mathrm{B}(a_n + m,\; b_n + n_\star - m)}{\mathrm{B}(a_n, b_n)}, \quad m = 0, 1, \dots, n_\star,
+\end{equation}
+com momentos em contagem e em fração ($X_{\text{novo}}/n_\star$):
+\begin{equation}
+  \mathbb{E}[X_{\text{novo}} \mid D] = n_\star \frac{a_n}{a_n + b_n}, \qquad
+  \operatorname{Var}[X_{\text{novo}} \mid D] = n_\star \frac{a_n b_n (a_n + b_n + n_\star)}{(a_n + b_n)^2(a_n + b_n + 1)},
+\end{equation}
+\begin{equation}
+  \mathbb{E}[X_{\text{novo}}/n_\star \mid D] = \frac{a_n}{a_n + b_n}, \qquad
+  \operatorname{Var}[X_{\text{novo}}/n_\star \mid D] = \frac{\operatorname{Var}[X_{\text{novo}} \mid D]}{n_\star^2}.
+\end{equation}
+
+\textbf{3. Modelo Gama--Gama (\textit{Throughput}):} com $y_i \mid \beta \sim \mathrm{Gamma}(k, \beta)$ ($k$ fixo) e $\beta \sim \mathrm{Gamma}(a_0, b_0)$, a \textit{posterior} é $\beta \mid \mathbf{y} \sim \mathrm{Gamma}(a_n, b_n)$ onde $a_n = a_0 + nk$, $b_n = b_0 + \sum_{i=1}^n y_i$, $\mathbb{E}[\beta \mid \mathbf{y}] = a_n/b_n$ e $\operatorname{Var}[\beta \mid \mathbf{y}] = a_n/b_n^2$. A \textit{posterior predictive} é uma \textbf{Beta-prime escalada} ($\mathrm{BetaPrime}(k, a_n)$ com escala $b_n$, ou seja, $\mathrm{BetaPrime}(a_n, k)$ escalada por $1/b_n$ na convenção do guia):
+\begin{equation}
+  p(y_{\text{novo}} \mid \mathbf{y}) = \frac{\Gamma(k + a_n)}{\Gamma(k)\Gamma(a_n)}\frac{1}{b_n}\left(\frac{y_{\text{novo}}}{b_n}\right)^{k-1}\left(1 + \frac{y_{\text{novo}}}{b_n}\right)^{-(k + a_n)}, \qquad y_{\text{novo}} > 0,
+\end{equation}
+cujos momentos preditivos exigem $a_n > 1$ (média) e $a_n > 2$ (variância) --- ambos amplamente satisfeitos ($a_n \ge 659{,}6$):
+\begin{equation}
+  \mathbb{E}[Y_{\text{novo}} \mid \mathbf{y}] = \frac{k\,b_n}{a_n - 1}, \qquad
+  \operatorname{Var}[Y_{\text{novo}} \mid \mathbf{y}] = \frac{k(k + a_n - 1)b_n^2}{(a_n - 1)^2(a_n - 2)}.
+\end{equation}
+
+\subsubsection*{Resultados da \textit{Posterior}, Sensibilidade e Preditiva}
+
+A Tabela~\ref{tab:bayes_weak} apresenta os hiperparâmetros atualizados, as estimativas pontuais bayesianas vs.\ MLE de treino e a comparação direta entre a \textit{posterior predictive} (regime principal \texttt{weak}) e o conjunto de teste (30\% finais). Em escala de fração ($X_{\text{novo}}/n_\star$), as variâncias preditivas vs.\ teste na Beta--Binomial são: $5{,}05 \times 10^{-5}$ vs.\ $1{,}54 \times 10^{-4}$ (\texttt{client13}) e $1{,}31 \times 10^{-5}$ vs.\ $1{,}03 \times 10^{-3}$ (\texttt{client10}). A Tabela~\ref{tab:bayes_sens} confronta os regimes \texttt{weak} e \texttt{informative}, e as Figuras~\ref{fig:bayes_post_rl} a \ref{fig:bayes_pred_loss} ilustram as densidades \textit{a posteriori} e as distribuições preditivas frente aos histogramas reais de teste.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Parâmetros da \textit{posterior} (\textit{prior} \texttt{weak}) e confronto entre \textit{posterior predictive} e conjunto de teste (30\% finais).}
+  \label{tab:bayes_weak}
+  \input{../tables/latex/tab_bayes_posterior_weak.tex}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Análise de sensibilidade entre \textit{prior} fracamente informativa (\texttt{weak}) e informativa (\texttt{informative}).}
+  \label{tab:bayes_sens}
+  \input{../tables/latex/tab_bayes_sensitivity.tex}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{bayes_posterior_rtt_loss_client13_vs_client10.png}
+  \caption{Comparação \textit{prior}, \textit{posterior} (\texttt{weak} vs.\ \texttt{informative}) e $\hat{\theta}_{\text{MLE,treino}}$ para RTT ($\mu$) e perda ($p$).}
+  \label{fig:bayes_post_rl}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{bayes_posterior_throughput_client13_vs_client10.png}
+  \caption{Comparação \textit{prior}, \textit{posterior} (\texttt{weak} vs.\ \texttt{informative}) e $\hat{\beta}_{\text{MLE,treino}}$ no modelo Gama--Gama de \textit{throughput}.}
+  \label{fig:bayes_post_tp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{bayes_pred_throughput_client13_vs_client10.png}
+  \caption{\textit{Posterior predictive} Beta-prime escalada vs.\ dados reais de teste (30\%) em \textit{throughput}.}
+  \label{fig:bayes_pred_tp}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{bayes_pred_rtt_client13_vs_client10.png}
+  \caption{\textit{Posterior predictive} Normal--Normal vs.\ dados reais de teste (30\%) em RTT.}
+  \label{fig:bayes_pred_rtt}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{bayes_pred_packet_loss_client13_vs_client10.png}
+  \caption{\textit{Posterior predictive} Beta--Binomial vs.\ contagens reais de perda no teste (30\%, $n_\star = 1.000$).}
+  \label{fig:bayes_pred_loss}
+\end{figure}

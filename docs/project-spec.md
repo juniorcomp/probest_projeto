@@ -10,7 +10,7 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 - [x] Calcular estatísticas descritivas: **média**, **mediana**, **variância**, **desvio padrão** e **quantis selecionados** (ex.: `0,90`, `0,99`, etc.).
 - [x] Justificar a escolha dos quantis mais relevantes para análise de desempenho de rede (ex.: observar a cauda da latência). *(Registrado em [`docs/decisions.md`](./decisions.md) `D03`.)*
 - [x] Calcular essas estatísticas para **cada uma das 5 variáveis de interesse** (`download_throughput_bps`, `upload_throughput_bps`, `rtt_download_sec`, `rtt_upload_sec`, `packet_loss_percent`), **para cada cliente (13)** e **para cada servidor (7)**.
-- [ ] Elaborar tabelas de resumo e comentar as diferenças observadas entre clientes e entre servidores. *(Tabelas exportadas em `reports/tables/eda_by_*.csv` e notas comparativas registradas em [`docs/eda-analysis.md`](./eda-analysis.md); falta redigir nos relatórios finais em `reports/latex/` e `reports/markdown/`.)*
+- [x] Elaborar tabelas de resumo e comentar as diferenças observadas entre clientes e entre servidores. *(Tabelas exportadas em `reports/tables/eda_by_*.csv` e `reports/tables/latex/tab_eda_*.tex`; análise comparativa integrada nos relatórios em `reports/latex/` e `reports/markdown/`.)*
 - [x] Selecionar **dois clientes** ou **um cliente e um servidor** com comportamentos distintos ou interessantes para análise gráfica e modelagem. *(Selecionados **`client13` e `client10`** — ver [`docs/decisions.md`](./decisions.md) `D02` e [`docs/eda-analysis.md`](./eda-analysis.md).)*
 - [x] Para os selecionados, gerar os gráficos:
   - [x] Histograma *(gerados em `src/plots.py`: `eda_hist_throughput_*.png`, `eda_hist_rtt_*.png`, `eda_hist_packet_loss_*.png`)*
@@ -36,12 +36,12 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 - [x] Comparação **MLE vs Bayes**: comparar estimativas pontuais bayesianas ($\mathbb{E}[\theta \mid \text{dados}]$) com $\hat{\theta}_{\text{MLE}}$ e discutir diferenças e o efeito da prior. *(Análise de sensibilidade *weak* vs. *informative* em `reports/tables/bayes_sensitivity_summary.csv` e [`docs/bayes-analysis.md`](./bayes-analysis.md).)*
 
 ### 5 Estrutura Obrigatória do Relatório (Parte 1)
-- [ ] 1. **Introdução:** objetivo, análises e hipóteses iniciais.
-- [ ] 2. **Descrição do Dataset:** variáveis, unidades, intervalo de coleta e pré-processamento.
-- [ ] 3. **Análise Exploratória (EDA):** estatísticas descritivas (com comentário sobre quantis), gráficos essenciais e justificativa dos modelos candidatos.
-- [ ] 4. **Modelagem e Inferência:** MLE ($\hat{\theta}_{\text{MLE}}$ + diagnósticos) e Bayesiana (prior, $\theta_n$, preditiva: fórmula, média e variância).
-- [ ] 5. **Discussão e Conclusão:** interpretação, MLE vs Bayes (impacto da prior), previsão Bayesiana vs teste e limitações.
-- [ ] 6. **Uso de Ferramentas de IA e Link para o código:** descrição de como a IA auxiliou e link para o código.
+- [x] 1. **Introdução:** objetivo, análises e hipóteses iniciais.
+- [x] 2. **Descrição do Dataset:** variáveis, unidades, intervalo de coleta e pré-processamento.
+- [x] 3. **Análise Exploratória (EDA):** estatísticas descritivas (com comentário sobre quantis), gráficos essenciais e justificativa dos modelos candidatos.
+- [x] 4. **Modelagem e Inferência:** MLE ($\hat{\theta}_{\text{MLE}}$ + diagnósticos) e Bayesiana (prior, $\theta_n$, preditiva: fórmula, média e variância).
+- [x] 5. **Discussão e Conclusão:** interpretação, MLE vs Bayes (impacto da prior), previsão Bayesiana vs teste e limitações.
+- [x] 6. **Uso de Ferramentas de IA e Link para o código:** descrição de como a IA auxiliou e link para o código.
 
 ---
 
@@ -68,6 +68,8 @@ Fonte: [`guide/projeto_completo.pdf`](../guide/projeto_completo.pdf). Todos os i
 - [x] Item 4: Para nível de significância $\alpha$ (ex.: $0{,}05$), calcular $\bar{Y}_A, \bar{Y}_B, n_A, n_B, \sigma^2, W_{\text{obs}}$, obter $\chi^2_{1, 1-\alpha}$ e concluir pela rejeição ou não de $H_0$.
 
 ### 6.3 Estrutura Obrigatória do Relatório (Parte 2)
-- [ ] 1. **Teste de Hipótese:** respostas completas aos itens 6.1 e 6.2.
-- [ ] 2. **Discussão e Conclusão:** interpretação dos resultados e limitações dos modelos.
-- [ ] 3. **Uso de Ferramentas de IA e Link para o código.**
+- [x] 1. **Teste de Hipótese:** respostas completas aos itens 6.1 e 6.2.
+- [x] 2. **Discussão e Conclusão:** interpretação dos resultados e limitações dos modelos.
+- [x] 3. **Uso de Ferramentas de IA e Link para o código.**
+
+*(Nota de entrega: o conteúdo técnico das Partes 1 e 2, os nomes dos integrantes — João Batista Alves Brasil Junior e Jeson Wen Chen — e ambas as disciplinas `COE241 / COS868` estão preenchidos e compilados em `reports/build/main.pdf` e `reports/build/JoaoBatistaAlvesBrasilJunior_JesonWenChen.pdf`.)*

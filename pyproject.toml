@@ -1,3 +1,9 @@
+[project]
+name = "probest-projeto"
+version = "1.0.0"
+description = "COE241 / COS868 — EDA, MLE, Bayesian Inference and LRT on M-Lab NDT data"
+requires-python = ">=3.11"
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
