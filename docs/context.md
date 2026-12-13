@@ -52,4 +52,4 @@ Arquivo validado (843.775 bytes, **7.087 linhas**, **8 colunas**, `0` valores va
    - 5 linhas com falha no download (`download_throughput_bps = -1.0`, `rtt_download_sec = -0.001`, `packet_loss_percent = -1.0`; upload válido).
    - Filtrar qualquer métrica com `< 0` (não apenas `== -1`, pois `rtt_download_sec` usa `-0.001`).
 2. **Escala de `packet_loss_percent`:** os valores estão em **percentual `[0, 100]`** (máx. `22,39%`, 1.471 zeros exatos). É obrigatório dividir por `100` para obter a fração $p \in [0, 1]$ antes do modelo Beta–Binomial.
-3. **Decisões pendentes:** registrar o critério final de tratamento das sentinelas (`D01`) e demais escolhas metodológicas em [`docs/decisions.md`](./decisions.md).
+3. **Decisões metodológicas:** todas as decisões de pré-processamento e modelagem (`D01`–`D10`) estão registradas e fechadas em [`docs/decisions.md`](./decisions.md).

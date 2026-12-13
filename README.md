@@ -4,7 +4,7 @@ Análise estatística, Estimação por Máxima Verossimilhança (MLE), Inferênc
 
 - **Disciplinas:** COE241 — Estatística e Modelos Probabilísticos / COS868 — Probabilidade e Estatística para Aprendizado de Máquina
 - **Professora:** Rosa Maria Meri Leão
-- **Grupo:** `<Integrante 1>`, `<Integrante 2>` *(preenchido na entrega final em [`docs/context.md`](./docs/context.md))*
+- **Grupo:** João Batista Alves Brasil Junior, Jeson Wen Chen *(ver também [`docs/context.md`](./docs/context.md))*
 - **Repositório:** https://github.com/juniorcomp/probest_projeto
 - **Prazo de entrega:** 20 de dezembro de 2026 até as 23:59 (PDF único seguindo o padrão `nome_partipantes_grupo.pdf`)
 
@@ -13,7 +13,7 @@ Análise estatística, Estimação por Máxima Verossimilhança (MLE), Inferênc
 ## Estrutura do Repositório
 
 ```text
-probest_project/
+probest_projeto/
 ├── AGENTS.md                  # Regras de engenharia, reprodutibilidade e guardrails estatísticos
 ├── README.md                  # Guia de setup, reprodução integral e compilação do relatório
 ├── pyproject.toml             # Configuração do projeto (Python >= 3.11) e pytest
@@ -61,7 +61,7 @@ probest_project/
 
 ## Requisitos e Instalação
 
-- **Python:** compatível com `Python >= 3.11` (desenvolvido e validado integralmente em **`Python 3.14.5`**).
+- **Python:** compatível com `Python >= 3.11` (validado em `Python 3.12` e `Python 3.14`).
 - **Compilação do PDF (opcional para apenas código):** `pdflatex` / `latexmk` (MiKTeX ou TeX Live com `babel-portuges`, `booktabs`, `amsmath`, `graphicx`, `hyperref`).
 
 ```powershell
