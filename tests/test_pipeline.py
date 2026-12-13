@@ -5,11 +5,19 @@ import json
 import re
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from src.data import PROJECT_ROOT, RAW_CSV_PATH
 from src.pipeline import run_pipeline
+from src.report_tables import (
+    _escape_tex,
+    _fmt_pt,
+    _fmt_pvalue_tex,
+    _fmt_sci_tex,
+    _fmt_signed_pct,
+)
 
 EXPECTED_CSV_TABLES: set[str] = {
     "eda_cleaning_audit",
@@ -45,6 +53,15 @@ EXPECTED_LATEX_TABLES: set[str] = {
     "tab_lrt_results",
 }
 
+EDA_VARIANCE_TABLES: set[str] = {
+    "tab_eda_overall",
+    "tab_eda_servers_throughput",
+    "tab_eda_servers_rtt_loss",
+    "tab_eda_clients_throughput",
+    "tab_eda_clients_rtt_loss",
+    "tab_eda_selected",
+}
+
 
 def test_run_pipeline_skip_figures_end_to_end(tmp_path: Path) -> None:
     proc_path = tmp_path / "processed" / "ndt_tests_clean.csv"
@@ -71,15 +88,55 @@ def test_run_pipeline_skip_figures_end_to_end(tmp_path: Path) -> None:
         assert path.stat().st_size > 0
 
     assert set(artifacts.latex_tables.keys()) == EXPECTED_LATEX_TABLES
-    for tex_path in artifacts.latex_tables.values():
+    for name, tex_path in artifacts.latex_tables.items():
         assert tex_path.exists()
         text = tex_path.read_text(encoding="utf-8")
         assert text.strip()
         assert r"\begin{tabular}" in text
         assert r"\end{tabular}" in text
         assert not re.search(r"\bnan\b", text, flags=re.IGNORECASE)
+        assert not re.search(r"-0,0+(?![0-9])", text), f"Negative zero found in {name}"
+        if name in EDA_VARIANCE_TABLES:
+            assert "Var." in text, f"Missing Var. column in {name}"
 
     assert artifacts.figures == {}
+
+
+def test_run_pipeline_with_figures_synthetic(tmp_path: Path) -> None:
+    rng = np.random.default_rng(42)
+    rows: list[dict[str, object]] = []
+    servers = ("server01", "server04", "server07")
+    for client in ("client01", "client10", "client13"):
+        for idx in range(30):
+            rows.append(
+                {
+                    "timestamp": f"2025-08-{(idx % 28) + 1:02d} {idx % 24:02d}:00:00.000 +0000",
+                    "download_throughput_bps": float(rng.gamma(4.0, 120e6)),
+                    "upload_throughput_bps": float(rng.gamma(3.5, 60e6)),
+                    "rtt_download_sec": max(0.002, float(rng.normal(0.03, 0.008))),
+                    "rtt_upload_sec": max(0.002, float(rng.normal(0.025, 0.007))),
+                    "packet_loss_percent": float(rng.uniform(0.5, 8.0)),
+                    "client": client,
+                    "server": servers[idx % len(servers)],
+                }
+            )
+    raw_csv = tmp_path / "raw.csv"
+    pd.DataFrame(rows).to_csv(raw_csv, index=False)
+
+    artifacts = run_pipeline(
+        raw_path=raw_csv,
+        processed_path=tmp_path / "processed" / "clean.csv",
+        tables_dir=tmp_path / "tables",
+        figures_dir=tmp_path / "figures",
+        latex_tables_dir=tmp_path / "tables" / "latex",
+        skip_figures=False,
+    )
+
+    assert len(artifacts.figures) == 18
+    for fig_path in artifacts.figures.values():
+        assert fig_path.exists()
+        assert fig_path.suffix == ".png"
+        assert fig_path.stat().st_size > 1000
 
 
 def test_pipeline_determinism(tmp_path: Path) -> None:
@@ -111,12 +168,31 @@ def test_pipeline_determinism(tmp_path: Path) -> None:
         )
 
 
+def test_report_table_formatters_and_edge_cases() -> None:
+    assert _escape_tex(r"a_b % & $ #") == r"a\_b \% \& \$ \#"
+    assert _fmt_pt(-0.004, 2) == "0,00"
+    assert _fmt_pt(1234.567, 2) == "1.234,57"
+    assert _fmt_signed_pct(-0.03956, 1) == r"0,0\%"
+    assert _fmt_signed_pct(0.0, 1) == r"0,0\%"
+    assert _fmt_signed_pct(1.24, 1) == r"+1,2\%"
+    assert _fmt_signed_pct(-1.24, 1) == r"-1,2\%"
+
+    assert _fmt_pvalue_tex(0.0) == r"$< 10^{-300}$"
+    assert r"\times 10^{-61}" in _fmt_pvalue_tex(5.89e-61)
+    with pytest.raises(ValueError, match="Invalid p-value"):
+        _fmt_pvalue_tex(-0.1)
+    with pytest.raises(ValueError, match="Invalid p-value"):
+        _fmt_pvalue_tex(1.5)
+
+    with pytest.raises(ValueError, match="non-finite"):
+        _fmt_sci_tex(float("nan"))
+    with pytest.raises(ValueError, match="non-finite"):
+        _fmt_sci_tex(float("inf"))
+
+
 def test_notebooks_valid_and_clean() -> None:
     nb_dir = PROJECT_ROOT / "notebooks"
     nb_files = sorted(nb_dir.glob("*.ipynb"))
-    if not nb_files:
-        pytest.skip("Notebooks not created yet.")
-
     assert len(nb_files) >= 4
     for nb_path in nb_files:
         data = json.loads(nb_path.read_text(encoding="utf-8"))
@@ -140,8 +216,8 @@ def test_report_references_exist() -> None:
     latex_dir = PROJECT_ROOT / "reports" / "latex"
     main_tex = latex_dir / "main.tex"
     md_report = PROJECT_ROOT / "reports" / "markdown" / "relatorio_completo.md"
-    if not main_tex.exists() or not md_report.exists():
-        pytest.skip("Final reports not created yet.")
+    assert main_tex.exists(), f"Missing {main_tex}"
+    assert md_report.exists(), f"Missing {md_report}"
 
     tex_files = [main_tex, *sorted((latex_dir / "sections").glob("*.tex"))]
     input_pattern = re.compile(r"\\input\{([^}]+)\}")

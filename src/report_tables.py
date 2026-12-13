@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.data import PROJECT_ROOT
+from src.data import PROJECT_ROOT, SELECTED_CLIENTS
 
 TABLES_DIR = PROJECT_ROOT / "reports" / "tables"
 
@@ -56,6 +56,8 @@ def _fmt_pt(val: float, decimals: int = 2) -> str:
     num = float(val)
     if not math.isfinite(num):
         raise ValueError(f"Cannot format non-finite float in LaTeX table: {val!r}")
+    if abs(round(num, decimals)) == 0.0:
+        num = 0.0
     formatted = f"{num:,.{decimals}f}"
     return formatted.replace(",", "_").replace(".", ",").replace("_", ".")
 
@@ -70,7 +72,9 @@ def _fmt_signed_pct(val: float, decimals: int = 1) -> str:
     num = float(val)
     if not math.isfinite(num):
         raise ValueError(f"Cannot format non-finite percentage: {val!r}")
-    sign = "+" if num >= 0 else ""
+    if abs(round(num, decimals)) == 0.0:
+        return f"{_fmt_pt(0.0, decimals)}\\%"
+    sign = "+" if num > 0 else ""
     return f"{sign}{_fmt_pt(num, decimals)}\\%"
 
 
@@ -90,6 +94,24 @@ def _fmt_sci_tex(val: float, decimals: int = 2) -> str:
     mant = num / (10.0**exp)
     mant_str = _fmt_pt(mant, decimals).replace(",", "{,}")
     return f"${mant_str} \\times 10^{{{exp}}}$"
+
+
+def _fmt_pvalue_tex(val: float, decimals: int = 2) -> str:
+    """Format p-values safely, guarding against underflow to 0.0."""
+    num = float(val)
+    if not math.isfinite(num) or num < 0.0 or num > 1.0:
+        raise ValueError(f"Invalid p-value for LaTeX formatting: {val!r}")
+    if num == 0.0:
+        return r"$< 10^{-300}$"
+    return _fmt_sci_tex(num, decimals)
+
+
+def _fmt_var_tex(val: float) -> str:
+    """Format sample variance compactly while preserving readability for small values."""
+    num = float(val)
+    if abs(num) >= 1000.0:
+        return _fmt_pt(num, 1)
+    return _fmt_pt(num, 2)
 
 
 def _fmt_adaptive(val: float, metric: str) -> str:
@@ -164,6 +186,7 @@ def _build_eda_overall_tex(tables_dir: Path) -> str:
             _fmt_int_pt(r["n"]),
             _fmt_adaptive(r["mean"], m),
             _fmt_adaptive(r["median"], m),
+            _fmt_var_tex(r["var"]),
             _fmt_pt(r["std"], 2),
             _fmt_adaptive(r["p10"], m),
             _fmt_adaptive(r["p90"], m),
@@ -173,10 +196,10 @@ def _build_eda_overall_tex(tables_dir: Path) -> str:
         ]
         rows.append(" & ".join(cells) + r" \\")
     header = (
-        r"Variável & Unid. & $n$ & Média & Mediana & DP & "
+        r"Variável & Unid. & $n$ & Média & Mediana & Var. & DP & "
         r"$P_{10}$ & $P_{90}$ & $P_{95}$ & $P_{99}$ & Mín -- Máx"
     )
-    return _wrap_tabular("llrrrrrrrrr", header, rows, tabcolsep_pt=4.0)
+    return _wrap_tabular("llrrrrrrrrrr", header, rows, tabcolsep_pt=3.6)
 
 
 def _build_group_throughput_tex(
@@ -197,6 +220,7 @@ def _build_group_throughput_tex(
                 _fmt_int_pt(r["n"]),
                 _fmt_pt(r["mean"], 2),
                 _fmt_pt(r["median"], 2),
+                _fmt_var_tex(r["var"]),
                 _fmt_pt(r["std"], 2),
                 _fmt_pt(r["p10"], 2),
                 _fmt_pt(r["p90"], 2),
@@ -205,18 +229,17 @@ def _build_group_throughput_tex(
         if idx < len(groups) - 1:
             rows.append(r"\addlinespace[2pt]")
     header = (
-        f"{group_title} & Sentido & $n$ & Média (Mbps) & Mediana & DP & "
+        f"{group_title} & Sentido & $n$ & Média (Mbps) & Mediana & Var. & DP & "
         r"$P_{10}$ & $P_{90}$"
     )
-    fit = group_col == "client"
     font_cmd = r"\footnotesize" if group_col == "client" else r"\small"
     return _wrap_tabular(
-        "llrrrrrr",
+        "llrrrrrrr",
         header,
         rows,
-        tabcolsep_pt=4.5,
+        tabcolsep_pt=4.0,
         font_cmd=font_cmd,
-        fit_width=fit,
+        fit_width=True,
     )
 
 
@@ -238,6 +261,7 @@ def _build_group_rtt_loss_tex(
                 _UNIT_TEX[str(r["unit"])],
                 _fmt_adaptive(r["mean"], m),
                 _fmt_adaptive(r["median"], m),
+                _fmt_var_tex(r["var"]),
                 _fmt_pt(r["std"], 2),
                 _fmt_adaptive(r["p90"], m),
                 _fmt_adaptive(r["p99"], m),
@@ -247,7 +271,7 @@ def _build_group_rtt_loss_tex(
             space = "1pt" if group_col == "client" else "2pt"
             rows.append(f"\\addlinespace[{space}]")
     header = (
-        f"{group_title} & Variável & Unid. & Média & Mediana & DP & "
+        f"{group_title} & Variável & Unid. & Média & Mediana & Var. & DP & "
         r"$P_{90}$ & $P_{99}$"
     )
     font_cmd = (
@@ -255,20 +279,19 @@ def _build_group_rtt_loss_tex(
         if group_col == "client"
         else r"\small"
     )
-    fit = group_col == "client"
     return _wrap_tabular(
-        "lllrrrrr",
+        "lllrrrrrr",
         header,
         rows,
-        tabcolsep_pt=4.0,
+        tabcolsep_pt=3.8,
         font_cmd=font_cmd,
-        fit_width=fit,
+        fit_width=True,
     )
 
 
 def _build_eda_selected_tex(tables_dir: Path) -> str:
     df = pd.read_csv(tables_dir / "eda_by_client_display.csv")
-    clients = ["client13", "client10"]
+    clients = list(SELECTED_CLIENTS)
     rows: list[str] = []
     for idx, client in enumerate(clients):
         sub = df.loc[df["client"] == client]
@@ -282,6 +305,7 @@ def _build_eda_selected_tex(tables_dir: Path) -> str:
                 _fmt_int_pt(r["n"]),
                 _fmt_adaptive(r["mean"], m),
                 _fmt_adaptive(r["median"], m),
+                _fmt_var_tex(r["var"]),
                 _fmt_pt(r["std"], 2),
                 _fmt_adaptive(r["p10"], m),
                 _fmt_adaptive(r["p90"], m),
@@ -291,15 +315,15 @@ def _build_eda_selected_tex(tables_dir: Path) -> str:
         if idx < len(clients) - 1:
             rows.append(r"\midrule")
     header = (
-        r"Cliente & Variável & Unid. & $n$ & Média & Mediana & DP & "
+        r"Cliente & Variável & Unid. & $n$ & Média & Mediana & Var. & DP & "
         r"$P_{10}$ & $P_{90}$ & $P_{99}$"
     )
-    return _wrap_tabular("lllrrrrrrr", header, rows, tabcolsep_pt=4.0)
+    return _wrap_tabular("lllrrrrrrrr", header, rows, tabcolsep_pt=3.6)
 
 
 def _build_eda_temporal_split_tex(tables_dir: Path) -> str:
     df = pd.read_csv(tables_dir / "eda_temporal_split_selected.csv")
-    clients = ["client13", "client10"]
+    clients = list(SELECTED_CLIENTS)
     rows: list[str] = []
     for idx, client in enumerate(clients):
         sub = df.loc[df["client"] == client]
@@ -336,7 +360,7 @@ def _build_eda_temporal_split_tex(tables_dir: Path) -> str:
 
 def _build_mle_estimates_tex(tables_dir: Path) -> str:
     df = pd.read_csv(tables_dir / "mle_estimates_display.csv")
-    clients = ["client13", "client10"]
+    clients = list(SELECTED_CLIENTS)
     rows: list[str] = []
     for idx, client in enumerate(clients):
         sub = df.loc[df["client"] == client]
@@ -392,7 +416,7 @@ def _format_bayes_param(val: float, target: str) -> str:
 def _build_bayes_posterior_weak_tex(tables_dir: Path) -> str:
     df = pd.read_csv(tables_dir / "bayes_posterior_display.csv")
     weak = df.loc[df["prior_regime"] == "weak"].copy()
-    clients = ["client13", "client10"]
+    clients = list(SELECTED_CLIENTS)
     rows: list[str] = []
     for idx, client in enumerate(clients):
         sub = weak.loc[weak["client"] == client]
@@ -453,7 +477,7 @@ def _build_bayes_posterior_weak_tex(tables_dir: Path) -> str:
 
 def _build_bayes_sensitivity_tex(tables_dir: Path) -> str:
     df = pd.read_csv(tables_dir / "bayes_sensitivity_summary.csv")
-    clients = ["client13", "client10"]
+    clients = list(SELECTED_CLIENTS)
     rows: list[str] = []
     for idx, client in enumerate(clients):
         sub = df.loc[df["client"] == client]
@@ -524,7 +548,7 @@ def _build_lrt_results_tex(tables_dir: Path) -> str:
             _fmt_pt(r["log_l0"], 2),
             _fmt_pt(r["log_l1"], 2),
             f"\\textbf{{{_fmt_pt(r['w_obs'], 2)}}}",
-            _fmt_sci_tex(float(r["p_value"]), 2),
+            _fmt_pvalue_tex(float(r["p_value"]), 2),
             decision,
         ]
         rows.append(" & ".join(cells) + r" \\")
